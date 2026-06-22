@@ -77,11 +77,3 @@ npx expo start
 * **Physical Device**: Download **Expo Go** from the iOS App Store or Google Play Store, and scan the QR code printed in the terminal.
 
 ---
-
-## 🧭 Future Roadmap / Additions Needed
-
-1. **React Navigation Stack**: Migrate stage conditional state routing in `App.js` to React Navigation (`@react-navigation/native`) for clean stack history and parameter passing.
-2. **Real-World SMS OTP Verification**: Link Twilio, AWS SNS, or Firebase Auth to replace the demo code `123456`.
-3. **Backend Server Integration**: Hook up a REST/GraphQL API to save user coordinates, vehicle profiles, and booking histories to a database (Node.js/Python backend).
-4. **Payment Gateway**: Connect Stripe, Razorpay, or standard UPI gateways to handle reservation booking fees.
-5. **Image Server Storage**: Upload RC book images to AWS S3/Cloudinary instead of keeping them as local cache paths.
