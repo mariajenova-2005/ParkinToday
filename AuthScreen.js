@@ -48,10 +48,19 @@ export default function AuthScreen({ onAuthenticated }) {
   const [loading, setLoading] = useState(false);
   const [otpError, setOtpError] = useState('');
   const otpRefs = useRef([]);
+  const fadeAnim = useRef(new Animated.Value(0)).current;
 
   const isRegister = mode === 'register';
   const isDetailsValid = phone.length === 10 && (!isRegister || name.trim().length > 1);
   const isOtpComplete = otp.every((d) => d.length === 1);
+
+  useEffect(() => {
+    Animated.timing(fadeAnim, {
+      toValue: 1,
+      duration: 500,
+      useNativeDriver: true,
+    }).start();
+  }, []);
 
   useEffect(() => {
     if (step !== 'otp' || seconds === 0) return;
@@ -103,7 +112,7 @@ export default function AuthScreen({ onAuthenticated }) {
     setLoading(true);
     setTimeout(() => {
       setLoading(false);
-      onAuthenticated();
+      onAuthenticated(mode, phone);
     }, 700);
   };
 
@@ -114,8 +123,13 @@ export default function AuthScreen({ onAuthenticated }) {
     >
       <StatusBar barStyle="dark-content" backgroundColor={BG} />
 
-      <View style={st.content}>
-        <Logo size={56} />
+      <Animated.View style={[st.content, { opacity: fadeAnim }]}>
+        <View style={st.logoRow}>
+          <Logo size={42} />
+          <Text style={st.brandText}>
+            ParkIn<Text style={st.brandAccent}>Today</Text>
+          </Text>
+        </View>
 
         {step === 'details' && (
           <View style={st.tabSwitch}>
@@ -249,7 +263,7 @@ export default function AuthScreen({ onAuthenticated }) {
             </TouchableOpacity>
           </>
         )}
-      </View>
+      </Animated.View>
     </KeyboardAvoidingView>
   );
 }
@@ -258,11 +272,25 @@ const st = StyleSheet.create({
   root: { flex: 1, backgroundColor: BG },
   content: { flex: 1, paddingHorizontal: 24, paddingTop: 36, paddingBottom: 24 },
 
+  logoRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 24,
+  },
   logoOuter: {
     overflow: 'hidden',
     borderWidth: 2,
     borderColor: 'rgba(0,180,216,0.3)',
-    marginBottom: 24,
+  },
+  brandText: {
+    fontSize: 24,
+    fontWeight: '800',
+    color: '#0f172a',
+    marginLeft: 10,
+    letterSpacing: -0.5,
+  },
+  brandAccent: {
+    color: ACCENT,
   },
 
   tabSwitch: {

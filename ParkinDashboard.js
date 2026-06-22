@@ -1,4 +1,8 @@
 import React, { useState } from 'react';
+import FindParkingScreen from './FindParkingScreen';
+import EVChargingScreen from './EVChargingScreen';
+import SearchScreen from './SearchScreen';
+import NotificationsScreen from './NotificationsScreen';
 import {
   View,
   Text,
@@ -8,6 +12,7 @@ import {
   StyleSheet,
   StatusBar,
   Image,
+  Platform,
 } from 'react-native';
 import Svg, { Path, Circle, Rect, Line, Defs, LinearGradient, Stop } from 'react-native-svg';
 
@@ -30,7 +35,7 @@ const BORDER = '#e2e5ea';
 const Logo = () => (
   <Image
     source={require('./logo.jpg')}
-    style={{ width: 34, height: 34, borderRadius: 9 }}
+    style={{ width: 44, height: 44, borderRadius: 10 }}
     resizeMode="cover"
   />
 );
@@ -57,15 +62,189 @@ const I = ({ name, size = 22, color = '#fff', sw = 1.8 }) => {
     right: <Path d="M9 5l7 7-7 7" stroke={color} strokeWidth={sw} strokeLinecap="round" strokeLinejoin="round" fill="none" />,
     plus: <><Line x1="12" y1="5" x2="12" y2="19" stroke={color} strokeWidth={sw} strokeLinecap="round" /><Line x1="5" y1="12" x2="19" y2="12" stroke={color} strokeWidth={sw} strokeLinecap="round" /></>,
     car: <><Path d="M7 17h10M7 17l1.5-6h7l1.5 6" stroke={color} strokeWidth={sw} strokeLinecap="round" fill="none" /><Path d="M9.5 11l.5-3h4l.5 3" stroke={color} strokeWidth={sw} strokeLinecap="round" fill="none" /><Circle cx="9" cy="17" r="1" fill={color} /><Circle cx="15" cy="17" r="1" fill={color} /></>,
+    help: <><Circle cx="12" cy="12" r="10" stroke={color} strokeWidth={sw} fill="none" /><Path d="M9.09 9a3 3 0 015.83 1c0 2-3 3-3 3M12 17h.01" stroke={color} strokeWidth={sw} strokeLinecap="round" fill="none" /></>,
+    gift: <><Path d="M20 12v10H4V12M2 7h20v5H2zM12 22V7M12 7H7.5a2.5 2.5 0 010-5C11 2 12 7 12 7zM12 7h4.5a2.5 2.5 0 000-5C13 2 12 7 12 7z" stroke={color} strokeWidth={sw} fill="none" strokeLinejoin="round" /></>,
+    award: <><Circle cx="12" cy="8" r="7" stroke={color} strokeWidth={sw} fill="none" /><Path d="M8.21 13.89L7 23l5-3 5 3-1.21-9.12" stroke={color} strokeWidth={sw} fill="none" strokeLinecap="round" strokeLinejoin="round" /></>,
+    ticket: <><Path d="M22 10V6a2 2 0 00-2-2H4a2 2 0 00-2 2v4a3 3 0 010 6v4a2 2 0 002 2h16a2 2 0 002-2v-4a3 3 0 010-6z" stroke={color} strokeWidth={sw} fill="none" /><Line x1="6" y1="12" x2="18" y2="12" stroke={color} strokeWidth={sw} strokeLinecap="round" strokeDasharray="3 3" /></>,
+    coins: <><Circle cx="9" cy="12" r="6" stroke={color} strokeWidth={sw} fill="none" /><Path d="M15 6.07a6 6 0 110 11.86" stroke={color} strokeWidth={sw} fill="none" /></>,
+    gear: <><Circle cx="12" cy="12" r="3" stroke={color} strokeWidth={sw} fill="none" /><Path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 11-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 11-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 112.83-2.83l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 112.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z" stroke={color} strokeWidth={sw} fill="none" /></>,
+    parcel: <><Path d="M21 16V8a2 2 0 00-1-1.73l-7-4a2 2 0 00-2 0l-7 4A2 2 0 003 8v8a2 2 0 001 1.73l7 4a2 2 0 002 0l7-4A2 2 0 0021 16z" stroke={color} strokeWidth={sw} fill="none" strokeLinejoin="round" /><Path d="M3.27 6.96L12 12.01l8.73-5.05M12 22.08V12" stroke={color} strokeWidth={sw} strokeLinecap="round" fill="none" /></>,
   };
   return <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">{d[name]}</Svg>;
 };
 
+// ── PROFILE TAB ──
+function ProfileTab({ user, setTab }) {
+  const menuItems = [
+    { icon: 'help', label: 'Help', sub: null },
+    { icon: 'parcel', label: 'My Bookings', sub: null },
+    { icon: 'wallet', label: 'Payment', sub: null },
+    { icon: 'clock', label: 'Parking History', sub: null },
+    { icon: 'shield', label: 'Safety', sub: null },
+    { icon: 'gift', label: 'Refer and Earn', sub: 'Get ₹50' },
+    { icon: 'award', label: 'My Rewards', sub: null },
+    { icon: 'ticket', label: 'Offers & Deals', sub: null },
+    { icon: 'coins', label: 'ParkinToday Credits', sub: null },
+    { icon: 'bell', label: 'Notifications', sub: null },
+    { icon: 'doc', label: 'Claims', sub: null },
+    { icon: 'gear', label: 'Settings', sub: null },
+  ];
+
+  return (
+    <View style={{ flex: 1, backgroundColor: BG }}>
+      <StatusBar barStyle="dark-content" backgroundColor={BG} />
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 100 }}>
+
+        {/* ── Title ── */}
+        <View style={st.pHeader}>
+          <Text style={st.pTitle}>Profile</Text>
+        </View>
+
+        {/* ── User Info Card ── */}
+        <View style={st.pCard}>
+          {/* Name + Phone row */}
+          <TouchableOpacity style={st.pUserRow} activeOpacity={0.7}>
+            <View style={st.pAvatar}>
+              <I name="user" size={22} color={ACCENT} sw={1.8} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={st.pUserName}>{user?.name || 'Jose'}</Text>
+              <Text style={st.pUserPhone}>{user?.phone || '6379474664'}</Text>
+            </View>
+            <I name="right" size={16} color={TEXT3} />
+          </TouchableOpacity>
+
+
+        </View>
+
+        {/* ── Menu Items ── */}
+        <View style={st.pMenuCard}>
+          {menuItems.map((item, i) => (
+            <View key={i}>
+              <TouchableOpacity style={st.pMenuItem} activeOpacity={0.65}>
+                <View style={st.pMenuIconBox}>
+                  <I name={item.icon} size={20} color="#475569" sw={1.6} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={st.pMenuLabel}>{item.label}</Text>
+                  {item.sub ? <Text style={st.pMenuSub}>{item.sub}</Text> : null}
+                </View>
+                <I name="right" size={15} color={TEXT3} sw={1.5} />
+              </TouchableOpacity>
+              {i < menuItems.length - 1 && <View style={st.pMenuDivider} />}
+            </View>
+          ))}
+        </View>
+
+        {/* ── Partner Banner ── */}
+        <View style={st.pBanner}>
+          <View style={{ flex: 1 }}>
+            <Text style={st.pBannerTitle}>Earn money with ParkinToday</Text>
+            <Text style={st.pBannerSub}>List your parking space!</Text>
+          </View>
+          <View style={st.pBannerIcon}>
+            <Svg width={52} height={52} viewBox="0 0 64 64" fill="none">
+              <Rect x="4" y="30" width="56" height="28" rx="4" fill="#e0f7fa" stroke={ACCENT} strokeWidth="2" />
+              <Rect x="14" y="20" width="36" height="24" rx="3" fill="#b2ebf2" stroke={ACCENT} strokeWidth="1.5" />
+              <Circle cx="20" cy="58" r="5" fill={ACCENT} />
+              <Circle cx="44" cy="58" r="5" fill={ACCENT} />
+              <Path d="M4 42h56" stroke={ACCENT} strokeWidth="1.5" />
+              <Path d="M24 30V20M40 30V20" stroke={ACCENT} strokeWidth="1.5" strokeLinecap="round" />
+            </Svg>
+          </View>
+        </View>
+
+      </ScrollView>
+    </View>
+  );
+}
+
 // ── MAIN ──
-export default function ParkinDashboard() {
+export default function ParkinDashboard({ user }) {
   const [tab, setTab] = useState('Home');
-  const [hasVehicle, setHasVehicle] = useState(false);
-  const [plate, setPlate] = useState('MH12 AB 1234');
+  const [findParking, setFindParking] = useState(false);
+  const [findEV, setFindEV]           = useState(false);
+  const [showSearch, setShowSearch]   = useState(false);
+  const [searchLocation, setSearchLocation] = useState(null);
+  const [searchName, setSearchName]   = useState('');
+  const [showNotifications, setShowNotifications] = useState(false);
+  const [hasUnreadNotifications, setHasUnreadNotifications] = useState(true);
+
+  // ── Show Notifications screen ──
+  if (showNotifications) {
+    return (
+      <NotificationsScreen
+        onBack={() => setShowNotifications(false)}
+        onClearRedDot={() => setHasUnreadNotifications(false)}
+      />
+    );
+  }
+
+  // ── Show Search screen ──
+  if (showSearch) {
+    return (
+      <SearchScreen
+        onBack={() => setShowSearch(false)}
+        onSelectLocation={(place, service) => {
+          const baseLat = 12.9715987;
+          const baseLng = 77.5945627;
+          const loc = {
+            latitude: baseLat + place.lat,
+            longitude: baseLng + place.lng,
+          };
+          setSearchLocation(loc);
+          setSearchName(place.name);
+          setShowSearch(false);
+          if (service === 'parking') {
+            setFindParking(true);
+            setFindEV(false);
+          } else {
+            setFindEV(true);
+            setFindParking(false);
+          }
+        }}
+      />
+    );
+  }
+
+  // ── Show Find Parking screen ──
+  if (findParking) {
+    return (
+      <FindParkingScreen
+        onBack={() => {
+          setFindParking(false);
+          setSearchLocation(null);
+          setSearchName('');
+        }}
+        onSearchPress={() => {
+          setFindParking(false);
+          setShowSearch(true);
+        }}
+        initialSearchLocation={searchLocation}
+        initialSearchName={searchName}
+      />
+    );
+  }
+
+  // ── Show EV Charging screen ──
+  if (findEV) {
+    return (
+      <EVChargingScreen
+        onBack={() => {
+          setFindEV(false);
+          setSearchLocation(null);
+          setSearchName('');
+        }}
+        onSearchPress={() => {
+          setFindEV(false);
+          setShowSearch(true);
+        }}
+        initialSearchLocation={searchLocation}
+        initialSearchName={searchName}
+      />
+    );
+  }
+
 
   const services = [
     { label: 'Find\nParking', icon: 'pin', bg: '#e0f7fa', fg: '#00838f' },
@@ -78,10 +257,7 @@ export default function ParkinDashboard() {
     { label: 'View\nAll', icon: 'grid', bg: '#f3f4f6', fg: '#374151' },
   ];
 
-  const cyclePlate = () => {
-    const all = ['MH12 AB 1234', 'DL3C CY 9988', 'KA51 MB 4567'];
-    setPlate(all[(all.indexOf(plate) + 1) % all.length]);
-  };
+
 
   const navItems = [
     { n: 'Home', i: 'home' },
@@ -89,6 +265,27 @@ export default function ParkinDashboard() {
     { n: 'Wallet', i: 'wallet' },
     { n: 'Profile', i: 'user' },
   ];
+
+  if (tab === 'Profile') {
+    return (
+      <View style={st.root}>
+        <ProfileTab user={user} setTab={setTab} />
+        {/* Bottom Nav */}
+        <View style={st.nav}>
+          {navItems.map(({ n, i: icon }) => {
+            const active = tab === n;
+            return (
+              <TouchableOpacity key={n} style={st.navItem} onPress={() => setTab(n)}>
+                {active && <View style={st.navBar} />}
+                <I name={icon} size={21} color={active ? ACCENT : TEXT3} sw={active ? 2.2 : 1.7} />
+                <Text style={[st.navText, active && st.navTextActive]}>{n}</Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+      </View>
+    );
+  }
 
   return (
     <View style={st.root}>
@@ -102,8 +299,8 @@ export default function ParkinDashboard() {
           {/* Top row */}
           <View style={st.topRow}>
             <View style={st.topLeft}>
-              <TouchableOpacity style={st.profileCircle}>
-                <I name="profile" size={18} color="#475569" />
+              <TouchableOpacity style={st.profileCircle} onPress={() => setTab('Profile')}>
+                <I name="user" size={26} color="#475569" />
               </TouchableOpacity>
               <View style={st.logoBadge}>
                 <Logo />
@@ -114,38 +311,16 @@ export default function ParkinDashboard() {
               </View>
             </View>
             <View style={st.topRight}>
-              <TouchableOpacity style={st.headerIcon}>
-                <I name="search" size={18} color="#475569" />
+              <TouchableOpacity style={st.headerIcon} onPress={() => setShowSearch(true)}>
+                <I name="search" size={22} color="#475569" />
               </TouchableOpacity>
-              <TouchableOpacity style={st.headerIcon}>
-                <View style={st.redDot} />
-                <I name="bell" size={18} color="#475569" />
+              <TouchableOpacity style={st.headerIcon} onPress={() => setShowNotifications(true)}>
+                {hasUnreadNotifications && <View style={st.redDot} />}
+                <I name="bell" size={22} color="#475569" />
               </TouchableOpacity>
             </View>
           </View>
 
-          {/* Vehicle banner */}
-          <View style={st.vehicleBanner}>
-            <View style={st.vbTopRow}>
-              <View style={st.vbDot} />
-              <Text style={st.vbTitle}>ADD YOUR VEHICLE</Text>
-              <View style={st.vbDot} />
-            </View>
-            <Text style={st.vbSub}>Unlock <Text style={{ color: ACCENT, fontWeight: '700' }}>smart parking</Text> & save up to 50%</Text>
-
-            {hasVehicle && (
-              <TouchableOpacity onPress={cyclePlate} style={st.plateChip}>
-                <I name="car" size={16} color={ACCENT} />
-                <Text style={st.plateChipText}>{plate}</Text>
-                <I name="right" size={14} color={TEXT2} />
-              </TouchableOpacity>
-            )}
-
-            <TouchableOpacity style={st.addBtn} onPress={() => setHasVehicle(true)}>
-              <I name="plus" size={14} color={ACCENT} />
-              <Text style={st.addBtnText}>{hasVehicle ? 'Add Another' : 'Add Vehicle'}</Text>
-            </TouchableOpacity>
-          </View>
         </View>
 
         {/* ═══════════════════════════════════════════════
@@ -155,7 +330,18 @@ export default function ParkinDashboard() {
           <Text style={st.secTitle}>Smart Services</Text>
           <View style={st.gridCard}>
             {services.map((s, i) => (
-              <TouchableOpacity key={i} style={st.gridItem} activeOpacity={0.7}>
+              <TouchableOpacity
+                key={i}
+                style={st.gridItem}
+                activeOpacity={0.7}
+                onPress={
+                  i === 0
+                    ? () => setFindParking(true)
+                    : i === 4
+                    ? () => setFindEV(true)
+                    : undefined
+                }
+              >
                 <View style={[st.gridIcon, { backgroundColor: s.bg }]}>
                   <I name={s.icon} size={22} color={s.fg} sw={1.7} />
                 </View>
@@ -169,7 +355,7 @@ export default function ParkinDashboard() {
             PROMOTIONAL BANNERS
         ═══════════════════════════════════════════════ */}
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 4 }}>
-          <View style={[st.promo, { backgroundColor: DARK }]}>  
+          <View style={[st.promo, { backgroundColor: DARK }]}>
             <View style={{ flex: 1 }}>
               <Text style={st.promoTag}>LIMITED OFFER</Text>
               <Text style={st.promoTitle}>First Parking{'\n'}Session FREE</Text>
@@ -182,7 +368,7 @@ export default function ParkinDashboard() {
             </View>
           </View>
 
-          <View style={[st.promo, { backgroundColor: '#1a2744' }]}>  
+          <View style={[st.promo, { backgroundColor: '#1a2744' }]}>
             <View style={{ flex: 1 }}>
               <Text style={st.promoTag}>INVITE FRIENDS</Text>
               <Text style={st.promoTitle}>Refer & Earn{'\n'}₹100 Credits</Text>
@@ -195,7 +381,7 @@ export default function ParkinDashboard() {
             </View>
           </View>
 
-          <View style={[st.promo, { backgroundColor: '#2d1b4e', marginRight: 20 }]}>  
+          <View style={[st.promo, { backgroundColor: '#2d1b4e', marginRight: 20 }]}>
             <View style={{ flex: 1 }}>
               <Text style={st.promoTag}>PREMIUM</Text>
               <Text style={st.promoTitle}>Insurance{'\n'}Cover Plans</Text>
@@ -220,7 +406,7 @@ export default function ParkinDashboard() {
         <View style={{ paddingHorizontal: 16, marginTop: 20 }}>
           <Text style={st.secTitle2}>Quick Actions</Text>
 
-          <TouchableOpacity style={st.qCard} activeOpacity={0.7}>
+          <TouchableOpacity style={st.qCard} activeOpacity={0.7} onPress={() => setFindParking(true)}>
             <View style={[st.qIconBox, { backgroundColor: '#e0f7fa' }]}>
               <I name="pin" size={20} color="#00838f" />
             </View>
@@ -231,7 +417,7 @@ export default function ParkinDashboard() {
             <I name="right" size={16} color={TEXT3} />
           </TouchableOpacity>
 
-          <TouchableOpacity style={st.qCard} activeOpacity={0.7}>
+          <TouchableOpacity style={st.qCard} activeOpacity={0.7} onPress={() => setFindEV(true)}>
             <View style={[st.qIconBox, { backgroundColor: '#e3f2fd' }]}>
               <I name="bolt" size={20} color="#1565c0" />
             </View>
@@ -299,7 +485,8 @@ const st = StyleSheet.create({
   // ── Header zone (light top) ──
   headerZone: {
     backgroundColor: HEADER_BG,
-    paddingBottom: 20,
+    paddingTop: Platform.OS === 'android' ? StatusBar.currentHeight + 12 : 52,
+    paddingBottom: 16,
     borderBottomLeftRadius: 24,
     borderBottomRightRadius: 24,
     borderBottomWidth: 1,
@@ -310,101 +497,53 @@ const st = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 16,
-    paddingTop: 10,
-    paddingBottom: 14,
   },
-  topLeft: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  topLeft: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   profileCircle: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     borderWidth: 1,
     borderColor: 'rgba(0,180,216,0.15)',
     backgroundColor: '#ffffff',
     alignItems: 'center',
     justifyContent: 'center',
+    elevation: 1,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.05,
+    shadowRadius: 2,
   },
   logoBadge: {
-    borderRadius: 10,
+    borderRadius: 11,
     overflow: 'hidden',
     borderWidth: 1.5,
     borderColor: 'rgba(0,180,216,0.4)',
   },
-  brand: { fontSize: 17, fontWeight: '700', color: '#0f172a', letterSpacing: -0.3 },
-  brandSub: { fontSize: 10, color: '#64748b', fontWeight: '500', marginTop: 1 },
-  topRight: { flexDirection: 'row', gap: 4 },
+  brand: { fontSize: 18.5, fontWeight: '800', color: '#0f172a', letterSpacing: -0.4 },
+  brandSub: { fontSize: 10.5, color: '#64748b', fontWeight: '600', marginTop: 0.5 },
+  topRight: { flexDirection: 'row', gap: 8 },
   headerIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: '#ffffff',
     borderWidth: 1,
     borderColor: 'rgba(0,180,216,0.15)',
+    elevation: 1,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.05,
+    shadowRadius: 2,
   },
   redDot: {
-    position: 'absolute', top: 7, right: 8, width: 7, height: 7,
+    position: 'absolute', top: 10, right: 11, width: 8, height: 8,
     borderRadius: 4, backgroundColor: '#ef4444', zIndex: 1,
     borderWidth: 1.5, borderColor: '#ffffff',
   },
 
-  // ── Vehicle banner ──
-  vehicleBanner: {
-    marginHorizontal: 16,
-    backgroundColor: '#ffffff',
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: 'rgba(0,180,216,0.15)',
-    overflow: 'hidden',
-    elevation: 3,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.05,
-    shadowRadius: 10,
-  },
-  vbTopRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 10,
-    paddingVertical: 10,
-    borderBottomWidth: 1,
-    borderBottomColor: '#f1f5f9',
-  },
-  vbDot: { width: 5, height: 5, borderRadius: 3, backgroundColor: ACCENT },
-  vbTitle: { color: '#475569', fontSize: 11, fontWeight: '700', letterSpacing: 2.5 },
-  vbSub: { textAlign: 'center', color: '#475569', fontSize: 12, paddingTop: 12, paddingHorizontal: 16 },
-  plateChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    marginHorizontal: 20,
-    marginTop: 10,
-    paddingVertical: 9,
-    backgroundColor: '#ecfeff',
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: '#bae6fd',
-  },
-  plateChipText: { fontSize: 13, fontWeight: '800', fontFamily: 'monospace', color: '#0f172a', letterSpacing: 1.5 },
-  addBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    marginHorizontal: 20,
-    marginTop: 10,
-    marginBottom: 14,
-    paddingVertical: 11,
-    borderRadius: 10,
-    borderWidth: 1.5,
-    borderColor: 'rgba(0,180,216,0.4)',
-    borderStyle: 'dashed',
-    backgroundColor: 'rgba(0,180,216,0.02)',
-  },
-  addBtnText: { fontSize: 13, fontWeight: '600', color: ACCENT },
 
   // ── Services ──
   servicesWrap: { marginTop: 20, paddingHorizontal: 16 },
@@ -527,4 +666,150 @@ const st = StyleSheet.create({
   navBar: { position: 'absolute', top: -1, left: 16, right: 16, height: 3, backgroundColor: ACCENT, borderRadius: 2 },
   navText: { fontSize: 10, fontWeight: '600', color: TEXT3, marginTop: 4 },
   navTextActive: { color: ACCENT, fontWeight: '700' },
+
+  // ── Profile Tab ──
+  pHeader: {
+    paddingHorizontal: 20,
+    paddingTop: 20,
+    paddingBottom: 12,
+    backgroundColor: BG,
+  },
+  pTitle: {
+    fontSize: 26,
+    fontWeight: '800',
+    color: TEXT1,
+    letterSpacing: -0.4,
+  },
+  pCard: {
+    marginHorizontal: 16,
+    marginBottom: 16,
+    backgroundColor: CARD,
+    borderRadius: 18,
+    paddingVertical: 4,
+    elevation: 3,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.06,
+    shadowRadius: 8,
+  },
+  pUserRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    gap: 12,
+  },
+  pAvatar: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: '#e0f7fa',
+    borderWidth: 2,
+    borderColor: 'rgba(0,180,216,0.25)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  pUserName: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: TEXT1,
+  },
+  pUserPhone: {
+    fontSize: 13,
+    color: TEXT2,
+    marginTop: 2,
+  },
+  pDivider: {
+    height: 1,
+    backgroundColor: '#f1f5f9',
+    marginHorizontal: 16,
+  },
+  pRatingRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    gap: 10,
+  },
+  pRatingText: {
+    flex: 1,
+    fontSize: 14.5,
+    fontWeight: '700',
+    color: TEXT1,
+  },
+  pMenuCard: {
+    marginHorizontal: 16,
+    marginBottom: 16,
+    backgroundColor: CARD,
+    borderRadius: 18,
+    paddingVertical: 4,
+    elevation: 2,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.05,
+    shadowRadius: 6,
+  },
+  pMenuItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 16,
+    paddingVertical: 15,
+    gap: 14,
+  },
+  pMenuIconBox: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    backgroundColor: '#f3f4f6',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  pMenuLabel: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: TEXT1,
+  },
+  pMenuSub: {
+    fontSize: 11.5,
+    color: ACCENT,
+    fontWeight: '600',
+    marginTop: 2,
+  },
+  pMenuDivider: {
+    height: 1,
+    backgroundColor: '#f1f5f9',
+    marginLeft: 66,
+  },
+  pBanner: {
+    marginHorizontal: 16,
+    marginBottom: 16,
+    backgroundColor: '#fffbeb',
+    borderRadius: 18,
+    padding: 18,
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: '#fde68a',
+    elevation: 1,
+    shadowColor: '#f59e0b',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.07,
+    shadowRadius: 5,
+  },
+  pBannerTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#92400e',
+  },
+  pBannerSub: {
+    fontSize: 12,
+    color: '#b45309',
+    marginTop: 4,
+    fontWeight: '500',
+  },
+  pBannerIcon: {
+    marginLeft: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
 });
