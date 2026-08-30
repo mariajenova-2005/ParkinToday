@@ -1,0 +1,351 @@
+import 'dart:async';
+import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
+import 'package:provider/provider.dart';
+import 'package:geolocator/geolocator.dart';
+import 'package:flutter_map/flutter_map.dart';
+import 'package:latlong2/latlong.dart' as ll;
+import '../models/app_state.dart';
+import '../models/parking_models.dart';
+import '../theme/app_theme.dart';
+import '../widgets/arrival_countdown.dart';
+
+/// Full in-app turn-by-turn style navigation screen shown right after a
+/// booking is confirmed. No external Maps app is launched — the route and
+/// the 30-minute arrival buffer both live on this one screen.
+class NavigationScreen extends StatefulWidget {
+  final Booking booking;
+  const NavigationScreen({super.key, required this.booking});
+
+  @override
+  State<NavigationScreen> createState() => _NavigationScreenState();
+}
+
+class _NavigationScreenState extends State<NavigationScreen> {
+  final MapController _mapController = MapController();
+  ll.LatLng? _userLatLng;
+  StreamSubscription<Position>? _posSub;
+  bool _fitted = false;
+
+  ll.LatLng get _spotLatLng => ll.LatLng(widget.booking.spot.coords.latitude, widget.booking.spot.coords.longitude);
+
+  @override
+  void initState() {
+    super.initState();
+    _initLocation();
+  }
+
+  Future<void> _initLocation() async {
+    try {
+      final pos = await Geolocator.getCurrentPosition(
+        desiredAccuracy: LocationAccuracy.high,
+        timeLimit: const Duration(seconds: 5),
+      );
+      if (mounted) setState(() => _userLatLng = ll.LatLng(pos.latitude, pos.longitude));
+      _fitBounds();
+    } catch (_) {
+      // fall back to centering on the spot only
+    }
+
+    _posSub = Geolocator.getPositionStream(
+      locationSettings: const LocationSettings(accuracy: LocationAccuracy.high, distanceFilter: 15),
+    ).listen((pos) {
+      if (mounted) setState(() => _userLatLng = ll.LatLng(pos.latitude, pos.longitude));
+    });
+  }
+
+  void _fitBounds() {
+    if (_fitted || _userLatLng == null) return;
+    _fitted = true;
+    final bounds = LatLngBounds.fromPoints([_userLatLng!, _spotLatLng]);
+    _mapController.fitCamera(CameraFit.bounds(bounds: bounds, padding: const EdgeInsets.all(64)));
+  }
+
+  void _recenter() {
+    _mapController.move(_userLatLng ?? _spotLatLng, 15.5);
+  }
+
+  @override
+  void dispose() {
+    _posSub?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final booking = widget.booking;
+    final appState = context.watch<AppState>();
+    // Keep re-reading the same booking instance from AppState so status
+    // flips (arrived / cancelled) reflect live here too.
+    final live = appState.bookings.firstWhere((b) => b.id == booking.id, orElse: () => booking);
+
+    return Scaffold(
+      backgroundColor: AppTheme.bg,
+      body: SafeArea(
+        child: Column(
+          children: [
+            // ── Header ──
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+              child: Row(
+                children: [
+                  GestureDetector(
+                    onTap: () => Navigator.pop(context),
+                    child: Container(
+                      width: 40, height: 40,
+                      decoration: BoxDecoration(
+                        color: AppTheme.card, shape: BoxShape.circle,
+                        border: Border.all(color: AppTheme.border, width: 1.5),
+                      ),
+                      child: const Icon(Icons.arrow_back_rounded, color: AppTheme.text1, size: 20),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('Navigating to', style: GoogleFonts.inter(fontSize: 11, color: AppTheme.text3, fontWeight: FontWeight.w700)),
+                        Text(
+                          live.spot.name,
+                          maxLines: 1, overflow: TextOverflow.ellipsis,
+                          style: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.w800, color: AppTheme.text1, letterSpacing: -0.3),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+
+            // ── Map — fills ~3/4 of the remaining page ──
+            Expanded(
+              flex: 3,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(24),
+                  child: Stack(
+                    children: [
+                      Positioned.fill(
+                        child: FlutterMap(
+                          mapController: _mapController,
+                          options: MapOptions(
+                            initialCenter: _userLatLng ?? _spotLatLng,
+                            initialZoom: 15,
+                            minZoom: 5,
+                            maxZoom: 19,
+                            onMapReady: _fitBounds,
+                          ),
+                          children: [
+                            TileLayer(
+                              urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                              userAgentPackageName: 'com.parkintoday.app',
+                              maxZoom: 19,
+                              tileBuilder: (context, tileWidget, tile) => ColorFiltered(
+                                colorFilter: const ColorFilter.matrix([
+                                  0.28, 0.0, 0.0, 0.0, 20,
+                                  0.0, 0.30, 0.0, 0.0, 20,
+                                  0.0, 0.0, 0.40, 0.0, 35,
+                                  0.0, 0.0, 0.0, 1.0, 0,
+                                ]),
+                                child: tileWidget,
+                              ),
+                            ),
+                            if (_userLatLng != null)
+                              PolylineLayer(polylines: [
+                                Polyline(
+                                  points: [_userLatLng!, _spotLatLng],
+                                  strokeWidth: 4,
+                                  color: AppTheme.accent,
+                                  pattern: const StrokePattern.dotted(),
+                                ),
+                              ]),
+                            MarkerLayer(markers: [
+                              Marker(
+                                point: _spotLatLng,
+                                width: 46, height: 46,
+                                child: Container(
+                                  decoration: BoxDecoration(
+                                    color: AppTheme.accentDark,
+                                    shape: BoxShape.circle,
+                                    border: Border.all(color: Colors.white, width: 3),
+                                    boxShadow: [BoxShadow(color: AppTheme.accent.withOpacity(0.55), blurRadius: 14)],
+                                  ),
+                                  child: const Icon(Icons.flag_rounded, color: Colors.white, size: 20),
+                                ),
+                              ),
+                              if (_userLatLng != null)
+                                Marker(
+                                  point: _userLatLng!,
+                                  width: 26, height: 26,
+                                  child: Container(
+                                    decoration: BoxDecoration(
+                                      color: AppTheme.accent,
+                                      shape: BoxShape.circle,
+                                      border: Border.all(color: Colors.white, width: 3),
+                                      boxShadow: [BoxShadow(color: AppTheme.accent.withOpacity(0.5), blurRadius: 8)],
+                                    ),
+                                  ),
+                                ),
+                            ]),
+                          ],
+                        ),
+                      ),
+
+                      // ── Buffer timer badge — top-right corner of the map ──
+                      Positioned(top: 12, right: 12, child: _MapCornerTimer(booking: live)),
+
+                      // ── Recenter button ──
+                      Positioned(
+                        bottom: 12, right: 12,
+                        child: GestureDetector(
+                          onTap: _recenter,
+                          child: Container(
+                            width: 44, height: 44,
+                            decoration: BoxDecoration(
+                              color: AppTheme.card, shape: BoxShape.circle,
+                              boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.18), blurRadius: 8, offset: const Offset(0, 3))],
+                            ),
+                            child: const Icon(Icons.my_location_rounded, color: AppTheme.accentDark, size: 20),
+                          ),
+                        ),
+                      ),
+
+                      if (_userLatLng == null)
+                        Positioned(
+                          bottom: 12, left: 12,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                            decoration: BoxDecoration(color: Colors.black.withOpacity(0.55), borderRadius: BorderRadius.circular(10)),
+                            child: Text('Locating you…', style: GoogleFonts.inter(fontSize: 11, color: Colors.white, fontWeight: FontWeight.w600)),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+
+            // ── Bottom panel — buffer timer + actions, ~1/4 of the page ──
+            Expanded(
+              flex: 1,
+              child: Container(
+                width: double.infinity,
+                margin: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: AppTheme.card,
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: AppTheme.border, width: 1.5),
+                ),
+                child: live.isAwaitingArrival
+                    ? Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          ArrivalCountdown(
+                            booking: live,
+                            onExpired: () {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text('Booking auto-cancelled — arrival window expired', style: GoogleFonts.inter(fontWeight: FontWeight.w600)),
+                                  behavior: SnackBarBehavior.floating,
+                                  backgroundColor: AppTheme.red,
+                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                                ),
+                              );
+                            },
+                          ),
+                          const SizedBox(height: 10),
+                          TextButton(
+                            onPressed: () {
+                              context.read<AppState>().cancelBooking(live);
+                              Navigator.pop(context);
+                            },
+                            style: TextButton.styleFrom(foregroundColor: AppTheme.red, minimumSize: const Size(0, 32)),
+                            child: Text('Cancel Booking', style: GoogleFonts.inter(fontSize: 12.5, fontWeight: FontWeight.w700)),
+                          ),
+                        ],
+                      )
+                    : Row(
+                        children: [
+                          Container(
+                            width: 44, height: 44,
+                            decoration: BoxDecoration(color: AppTheme.green.withOpacity(0.12), shape: BoxShape.circle),
+                            child: const Icon(Icons.check_rounded, color: AppTheme.green, size: 24),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Text(
+                              live.status == BookingStatus.active ? "You've arrived — enjoy your stay!" : 'This booking has ended.',
+                              style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w700, color: AppTheme.text1),
+                            ),
+                          ),
+                        ],
+                      ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Compact "MM:SS" badge overlaid on the map's top-right corner.
+class _MapCornerTimer extends StatefulWidget {
+  final Booking booking;
+  const _MapCornerTimer({required this.booking});
+
+  @override
+  State<_MapCornerTimer> createState() => _MapCornerTimerState();
+}
+
+class _MapCornerTimerState extends State<_MapCornerTimer> {
+  Timer? _timer;
+  late Duration _remaining;
+
+  @override
+  void initState() {
+    super.initState();
+    _remaining = widget.booking.timeRemaining;
+    _timer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (!mounted) return;
+      setState(() => _remaining = widget.booking.timeRemaining);
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!widget.booking.isAwaitingArrival) return const SizedBox.shrink();
+
+    final mm = _remaining.inMinutes.toString().padLeft(2, '0');
+    final ss = (_remaining.inSeconds % 60).toString().padLeft(2, '0');
+    final urgent = _remaining.inMinutes < 5;
+    final tint = urgent ? AppTheme.red : AppTheme.accentLight;
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        color: Colors.black.withOpacity(0.6),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: tint, width: 1.5),
+        boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.25), blurRadius: 10, offset: const Offset(0, 3))],
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.timer_rounded, color: tint, size: 16),
+          const SizedBox(width: 6),
+          Text('$mm:$ss', style: GoogleFonts.spaceMono(fontSize: 15, fontWeight: FontWeight.w800, color: Colors.white, letterSpacing: 0.5)),
+        ],
+      ),
+    );
+  }
+}
