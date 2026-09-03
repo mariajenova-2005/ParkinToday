@@ -5,94 +5,27 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:geolocator/geolocator.dart';
 import 'parking_models.dart';
 
-enum VehicleType { car, suv }
-
-extension VehicleTypeExtension on VehicleType {
-  String get label => this == VehicleType.car ? 'Car' : 'SUV';
-  String get emoji => this == VehicleType.car ? '🚗' : '🚙';
-  String get iconPath => this == VehicleType.car ? 'car' : 'suv';
-}
-
-class Vehicle {
-  final String id;
-  final String plate;
-  final VehicleType type;
-  final String model;
-  final String? rcImagePath;
-  final bool isDefault;
-
-  const Vehicle({
-    required this.id,
-    required this.plate,
-    required this.type,
-    required this.model,
-    this.rcImagePath,
-    this.isDefault = false,
-  });
-
-  Map<String, dynamic> toJson() => {
-    'id': id,
-    'plate': plate,
-    'type': type.index,
-    'model': model,
-    'rcImagePath': rcImagePath,
-    'isDefault': isDefault,
-  };
-
-  factory Vehicle.fromJson(Map<String, dynamic> json) => Vehicle(
-    id: json['id'],
-    plate: json['plate'],
-    type: VehicleType.values[json['type']],
-    model: json['model'],
-    rcImagePath: json['rcImagePath'],
-    isDefault: json['isDefault'] ?? false,
-  );
-
-  Vehicle copyWith({
-    String? id,
-    String? plate,
-    VehicleType? type,
-    String? model,
-    String? rcImagePath,
-    bool? isDefault,
-  }) =>
-      Vehicle(
-        id: id ?? this.id,
-        plate: plate ?? this.plate,
-        type: type ?? this.type,
-        model: model ?? this.model,
-        rcImagePath: rcImagePath ?? this.rcImagePath,
-        isDefault: isDefault ?? this.isDefault,
-      );
-}
-
 class UserProfile {
   final String name;
   final String phone;
-  final List<Vehicle> vehicles;
 
   const UserProfile({
     required this.name,
     required this.phone,
-    this.vehicles = const [],
   });
 
   Map<String, dynamic> toJson() => {
     'name': name,
     'phone': phone,
-    'vehicles': vehicles.map((v) => v.toJson()).toList(),
   };
 
   factory UserProfile.fromJson(Map<String, dynamic> json) => UserProfile(
     name: json['name'],
     phone: json['phone'],
-    vehicles: (json['vehicles'] as List).map((v) => Vehicle.fromJson(v)).toList(),
   );
 
-  UserProfile copyWith({String? name, String? phone, List<Vehicle>? vehicles}) =>
-      UserProfile(name: name ?? this.name, phone: phone ?? this.phone, vehicles: vehicles ?? this.vehicles);
-
-  Vehicle? get defaultVehicle => vehicles.isEmpty ? null : vehicles.firstWhere((v) => v.isDefault, orElse: () => vehicles.first);
+  UserProfile copyWith({String? name, String? phone}) =>
+      UserProfile(name: name ?? this.name, phone: phone ?? this.phone);
 }
 
 class AppState extends ChangeNotifier {
@@ -205,12 +138,9 @@ class AppState extends ChangeNotifier {
   /// The user has [arrivalWindow] to reach the lot or it auto-cancels.
   Booking createBooking(ParkingSpot spot) {
     final now = DateTime.now();
-    final vehicle = user?.defaultVehicle;
     final booking = Booking(
       id: 'BK${now.millisecondsSinceEpoch % 100000}',
       spot: spot,
-      vehicleModel: vehicle?.model,
-      vehiclePlate: vehicle?.plate,
       bookedAt: now,
       arriveBy: now.add(arrivalWindow),
     );
@@ -280,6 +210,7 @@ class AppState extends ChangeNotifier {
   void completeBooking(Booking booking) {
     if (booking.status != BookingStatus.active) return;
     booking.status = BookingStatus.completed;
+    booking.exitedAt = DateTime.now();
     notifyListeners();
   }
 
@@ -340,14 +271,7 @@ class AppState extends ChangeNotifier {
   }
 
   void login(String phone, {String name = 'User'}) {
-    final existingVehicle = Vehicle(
-      id: '1',
-      plate: 'TN09CD1234',
-      type: VehicleType.car,
-      model: 'Hyundai Creta',
-      isDefault: true,
-    );
-    _user = UserProfile(name: name, phone: phone, vehicles: [existingVehicle]);
+    _user = UserProfile(name: name, phone: phone);
     _isLoggedIn = true;
     _saveUser();
     notifyListeners();
@@ -356,54 +280,9 @@ class AppState extends ChangeNotifier {
   void registerUser({
     required String name,
     required String phone,
-    required String plate,
-    required VehicleType vehicleType,
-    required String model,
-    String? rcImagePath,
   }) {
-    final vehicle = Vehicle(
-      id: '1',
-      plate: plate,
-      type: vehicleType,
-      model: model,
-      rcImagePath: rcImagePath,
-      isDefault: true,
-    );
-    _user = UserProfile(name: name, phone: phone, vehicles: [vehicle]);
+    _user = UserProfile(name: name, phone: phone);
     _isLoggedIn = true;
-    _saveUser();
-    notifyListeners();
-  }
-
-  void addVehicle(Vehicle v) {
-    if (_user == null) return;
-    final updated = List<Vehicle>.from(_user!.vehicles);
-    if (v.isDefault) {
-      for (int i = 0; i < updated.length; i++) {
-        updated[i] = updated[i].copyWith(isDefault: false);
-      }
-    }
-    updated.add(v);
-    _user = _user!.copyWith(vehicles: updated);
-    _saveUser();
-    notifyListeners();
-  }
-
-  void setDefaultVehicle(String vehicleId) {
-    if (_user == null) return;
-    final updated = _user!.vehicles.map((v) => v.copyWith(isDefault: v.id == vehicleId)).toList();
-    _user = _user!.copyWith(vehicles: updated);
-    _saveUser();
-    notifyListeners();
-  }
-
-  void removeVehicle(String vehicleId) {
-    if (_user == null) return;
-    final updated = _user!.vehicles.where((v) => v.id != vehicleId).toList();
-    if (updated.isNotEmpty && !updated.any((v) => v.isDefault)) {
-      updated[0] = updated[0].copyWith(isDefault: true);
-    }
-    _user = _user!.copyWith(vehicles: updated);
     _saveUser();
     notifyListeners();
   }

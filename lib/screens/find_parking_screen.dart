@@ -110,13 +110,14 @@ class _FindParkingScreenState extends State<FindParkingScreen>
           accuracy: LocationAccuracy.high,
           distanceFilter: 10, // update every 10 m
         ),
-      ).listen(_onNewPosition);
-    } catch (e) {
+      ).listen(_onNewPosition);    } catch (e) {
       debugPrint('FindParking location error: $e');
     }
   }
 
   void _onNewPosition(Position pos) {
+    // Guard against invalid GPS coordinates (NaN/Infinity) which crash flutter_map
+    if (!pos.latitude.isFinite || !pos.longitude.isFinite) return;
     final latLng = ll.LatLng(pos.latitude, pos.longitude);
     if (mounted) {
       setState(() {
@@ -132,6 +133,7 @@ class _FindParkingScreenState extends State<FindParkingScreen>
 
   void _goToMyLocation() {
     final target = _userLatLng ?? _defaultLatLng;
+    if (!target.latitude.isFinite || !target.longitude.isFinite) return;
     _mapController.move(target, 15.0);
   }
 
@@ -736,18 +738,14 @@ class _BookingSheetState extends State<_BookingSheet> {
     final booking = context.read<AppState>().createBooking(widget.spot);
     if (!mounted) return;
 
-    // Requirement: booking confirms without a duration, then the app's own
-    // in-app map opens immediately with the route + arrival buffer — no
-    // separate external Google Maps launch.
-    Navigator.of(context).pop();
-    Navigator.of(context).push(MaterialPageRoute(builder: (_) => NavigationScreen(booking: booking)));
+    // Capture the navigator BEFORE popping so the context stays valid
+    final navigator = Navigator.of(context);
+    navigator.pop();
+    navigator.push(MaterialPageRoute(builder: (_) => NavigationScreen(booking: booking)));
   }
 
   @override
   Widget build(BuildContext context) {
-    final user = context.read<AppState>().user;
-    final vehicle = user?.defaultVehicle;
-
     return Container(
       decoration: const BoxDecoration(color: AppTheme.card, borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
       padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom + 24, left: 24, right: 24, top: 20),
@@ -765,31 +763,6 @@ class _BookingSheetState extends State<_BookingSheet> {
         const SizedBox(height: 20),
         const Divider(),
         const SizedBox(height: 16),
-
-        // Vehicle
-        Text('Vehicle', style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w800, color: AppTheme.text2)),
-        const SizedBox(height: 8),
-        if (vehicle != null)
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: AppTheme.bg, 
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: AppTheme.border),
-            ),
-            child: Row(children: [
-              Text(vehicle.type.emoji, style: const TextStyle(fontSize: 22)),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(vehicle.model,
-                  overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w800, color: AppTheme.text1)),
-              ),
-              const SizedBox(width: 8),
-              Text(vehicle.plate, style: GoogleFonts.spaceMono(fontSize: 12, fontWeight: FontWeight.w700, color: AppTheme.text2, letterSpacing: 1.0)),
-            ]),
-          ),
-        const SizedBox(height: 20),
 
         // Arrival window notice — replaces the old hourly-duration picker.
         // Billing is based on actual time parked, not a pre-selected duration.

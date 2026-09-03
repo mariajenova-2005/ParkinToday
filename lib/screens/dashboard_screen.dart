@@ -9,8 +9,6 @@ import 'parking_history_screen.dart';
 import 'profile_screen.dart';
 import 'notifications_screen.dart';
 import 'wallet_screen.dart';
-import 'package:flutter_map/flutter_map.dart';
-import 'package:latlong2/latlong.dart' as ll;
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key});
@@ -313,116 +311,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
               ),
             ),
 
-            // ── My Vehicle Card ──
-            if (user?.defaultVehicle != null) ...[
-              SliverToBoxAdapter(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'My Vehicle',
-                        style: GoogleFonts.inter(fontSize: 15, fontWeight: FontWeight.w800, color: AppTheme.text1, letterSpacing: -0.2),
-                      ),
-                      const SizedBox(height: 10),
-                      Container(
-                        padding: const EdgeInsets.all(16),
-                        decoration: AppTheme.cardDecoration(),
-                        child: Column(
-                          children: [
-                            Row(
-                              children: [
-                                Container(
-                                  width: 48,
-                                  height: 48,
-                                  decoration: BoxDecoration(
-                                    color: AppTheme.parkingBg,
-                                    borderRadius: BorderRadius.circular(14),
-                                  ),
-                                  child: Center(
-                                    child: Text(
-                                      user!.defaultVehicle!.type.emoji,
-                                      style: const TextStyle(fontSize: 22),
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        user.defaultVehicle!.model,
-                                        style: GoogleFonts.inter(fontSize: 15, fontWeight: FontWeight.w800, color: AppTheme.text1),
-                                      ),
-                                      const SizedBox(height: 2),
-                                      Wrap(
-                                        spacing: 6,
-                                        runSpacing: 4,
-                                        crossAxisAlignment: WrapCrossAlignment.center,
-                                        children: [
-                                          Container(
-                                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                            decoration: BoxDecoration(
-                                              color: AppTheme.bg,
-                                              borderRadius: BorderRadius.circular(6),
-                                              border: Border.all(color: AppTheme.border),
-                                            ),
-                                            child: Text(
-                                              user.defaultVehicle!.plate,
-                                              style: GoogleFonts.spaceMono(fontSize: 11, fontWeight: FontWeight.w700, color: AppTheme.text1),
-                                            ),
-                                          ),
-                                          Text(
-                                            'Petrol · FASTag Active',
-                                            style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.w600, color: AppTheme.text2),
-                                          ),
-                                        ],
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                InkWell(
-                                  onTap: () => _goto(const ProfileScreen()),
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                                    decoration: BoxDecoration(
-                                      color: AppTheme.bg,
-                                      borderRadius: BorderRadius.circular(10),
-                                    ),
-                                    child: Text(
-                                      'Edit',
-                                      style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w700, color: AppTheme.text1),
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 14),
-                            const Divider(),
-                            const SizedBox(height: 12),
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                Expanded(
-                                  child: _buildReminders(title: 'Insurance', desc: 'Expires in 42 days', icon: Icons.shield_rounded),
-                                ),
-                                const SizedBox(width: 16),
-                                Expanded(
-                                  child: _buildReminders(title: 'PUC Renewal', desc: 'Due next week', icon: Icons.eco_rounded),
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ],
-
             // ── Wallet ──
             SliverToBoxAdapter(
               child: Padding(
@@ -620,53 +508,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
         ),
       );
 
-  Widget _buildInsightCard({
-    required IconData icon,
-    required String title,
-    required String desc,
-    required String tag,
-    required Color color,
-    required Color bg,
-  }) =>
-      Container(
-        width: 180,
-        margin: const EdgeInsets.only(right: 12),
-        padding: const EdgeInsets.all(12),
-        decoration: AppTheme.cardDecoration(),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                  decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(6)),
-                  child: Text(
-                    tag,
-                    style: GoogleFonts.inter(fontSize: 9, fontWeight: FontWeight.w800, color: color),
-                  ),
-                ),
-                const Spacer(),
-                Icon(icon, color: color, size: 16),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Text(
-              title,
-              style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w500, color: AppTheme.text2),
-            ),
-            const SizedBox(height: 2),
-            Text(
-              desc,
-              style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w800, color: AppTheme.text1),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ],
-        ),
-      );
-
   Widget _buildElevatedIconBadge({
     required IconData icon,
     required List<Color> gradient,
@@ -760,123 +601,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
         ),
       );
 
-  Widget _buildMapPin({required double top, required double left, required String title, required String count}) =>
-      Positioned(
-        top: top,
-        left: left,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-              decoration: BoxDecoration(
-                color: AppTheme.accent,
-                borderRadius: BorderRadius.circular(10),
-                boxShadow: [
-                  BoxShadow(
-                    color: AppTheme.accent.withOpacity(0.35),
-                    blurRadius: 10,
-                    offset: const Offset(0, 3),
-                  ),
-                ],
-              ),
-              child: Text(
-                '$count · $title',
-                style: GoogleFonts.inter(fontSize: 9, fontWeight: FontWeight.w900, color: AppTheme.text1),
-              ),
-            ),
-            CustomPaint(
-              size: const Size(12, 6),
-              painter: _PinTailPainter(),
-            ),
-          ],
-        ),
-      );
-
-  Widget _buildMapPinMarker({required String title, required String count}) =>
-      Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-            decoration: BoxDecoration(
-              color: AppTheme.accent,
-              borderRadius: BorderRadius.circular(10),
-              boxShadow: [
-                BoxShadow(
-                  color: AppTheme.accent.withOpacity(0.35),
-                  blurRadius: 10,
-                  offset: const Offset(0, 3),
-                ),
-              ],
-            ),
-            child: Text(
-              '$count · $title',
-              style: GoogleFonts.inter(fontSize: 9, fontWeight: FontWeight.w900, color: AppTheme.text1),
-            ),
-          ),
-          CustomPaint(
-            size: const Size(12, 6),
-            painter: _PinTailPainter(),
-          ),
-        ],
-      );
-
-  Widget _buildReminders({required String title, required String desc, required IconData icon}) =>
-      Row(
-        children: [
-          Icon(icon, color: AppTheme.accentDark, size: 16),
-          const SizedBox(width: 6),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.w700, color: AppTheme.text1),
-                ),
-                Text(
-                  desc,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.inter(fontSize: 10, fontWeight: FontWeight.w500, color: AppTheme.text2),
-                ),
-              ],
-            ),
-          ),
-        ],
-      );
-
-  Widget _buildFavoriteChip({required IconData icon, required String label, required String sub}) =>
-      Container(
-        margin: const EdgeInsets.only(right: 12),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-        decoration: AppTheme.cardDecoration(radius: 16),
-        child: Row(
-          children: [
-            Icon(icon, color: AppTheme.accentDark, size: 18),
-            const SizedBox(width: 8),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Text(
-                  label,
-                  style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w800, color: AppTheme.text1),
-                ),
-                Text(
-                  sub,
-                  style: GoogleFonts.inter(fontSize: 10, fontWeight: FontWeight.w500, color: AppTheme.text2),
-                ),
-              ],
-            ),
-          ],
-        ),
-      );
-
   Widget _buildRecentItemCard(Map<String, String> item) =>
       Container(
         padding: const EdgeInsets.all(14),
@@ -884,10 +608,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
         child: Row(
           children: [
             _buildElevatedIconBadge(
-              icon: item['type'] == 'ev' ? Icons.ev_station_rounded : Icons.directions_car_filled_rounded,
-              gradient: item['type'] == 'ev'
-                  ? const [Color(0xFF38BDF8), Color(0xFF0369A1)]
-                  : const [AppTheme.accentLight, AppTheme.accentDark],
+              icon: Icons.directions_car_filled_rounded,
+              gradient: const [AppTheme.accentLight, AppTheme.accentDark],
               size: 44,
               iconSize: 20,
               radius: 14,
@@ -930,49 +652,5 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
 const List<Map<String, String>> _recentItems = [
   {'type': 'parking', 'name': 'City Square Parking', 'sub': 'Slot A-12 · 2h 30m', 'amount': '₹50', 'date': 'Today'},
-  {'type': 'ev', 'name': 'Tata Power EZ Charge', 'sub': '15.4 kWh charged', 'amount': '₹277', 'date': 'Yesterday'},
   {'type': 'parking', 'name': 'Park Avenue Basement', 'sub': 'Slot C-05 · 3h 00m', 'amount': '₹90', 'date': '20 Jun'},
 ];
-
-// ── Map Grid Painter (gives map look on dark bg) ──
-class _MapGridPainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = const Color(0xFF25D9E6).withOpacity(0.06)
-      ..strokeWidth = 1;
-    const spacing = 28.0;
-    for (double x = 0; x < size.width; x += spacing) {
-      canvas.drawLine(Offset(x, 0), Offset(x, size.height), paint);
-    }
-    for (double y = 0; y < size.height; y += spacing) {
-      canvas.drawLine(Offset(0, y), Offset(size.width, y), paint);
-    }
-    // Road lines
-    final roadPaint = Paint()
-      ..color = const Color(0xFF25D9E6).withOpacity(0.12)
-      ..strokeWidth = 3;
-    canvas.drawLine(Offset(0, size.height * 0.5), Offset(size.width, size.height * 0.5), roadPaint);
-    canvas.drawLine(Offset(size.width * 0.4, 0), Offset(size.width * 0.4, size.height), roadPaint);
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
-}
-
-// ── Pin tail painter ──
-class _PinTailPainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()..color = AppTheme.accent;
-    final path = Path()
-      ..moveTo(0, 0)
-      ..lineTo(size.width / 2, size.height)
-      ..lineTo(size.width, 0)
-      ..close();
-    canvas.drawPath(path, paint);
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
-}

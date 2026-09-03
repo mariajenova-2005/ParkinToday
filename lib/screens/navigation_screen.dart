@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
@@ -9,6 +11,7 @@ import '../models/app_state.dart';
 import '../models/parking_models.dart';
 import '../theme/app_theme.dart';
 import '../widgets/arrival_countdown.dart';
+import 'payment_screen.dart';
 
 /// Full in-app turn-by-turn style navigation screen shown right after a
 /// booking is confirmed. No external Maps app is launched — the route and
@@ -26,6 +29,8 @@ class _NavigationScreenState extends State<NavigationScreen> {
   ll.LatLng? _userLatLng;
   StreamSubscription<Position>? _posSub;
   bool _fitted = false;
+  List<ll.LatLng>? _routePoints;
+  bool _routeLoading = false;
 
   ll.LatLng get _spotLatLng => ll.LatLng(widget.booking.spot.coords.latitude, widget.booking.spot.coords.longitude);
 
@@ -41,8 +46,11 @@ class _NavigationScreenState extends State<NavigationScreen> {
         desiredAccuracy: LocationAccuracy.high,
         timeLimit: const Duration(seconds: 5),
       );
-      if (mounted) setState(() => _userLatLng = ll.LatLng(pos.latitude, pos.longitude));
-      _fitBounds();
+      if (pos.latitude.isFinite && pos.longitude.isFinite) {
+        if (mounted) setState(() => _userLatLng = ll.LatLng(pos.latitude, pos.longitude));
+        _fitBounds();
+        _fetchRoute();
+      }
     } catch (_) {
       // fall back to centering on the spot only
     }
@@ -50,19 +58,66 @@ class _NavigationScreenState extends State<NavigationScreen> {
     _posSub = Geolocator.getPositionStream(
       locationSettings: const LocationSettings(accuracy: LocationAccuracy.high, distanceFilter: 15),
     ).listen((pos) {
-      if (mounted) setState(() => _userLatLng = ll.LatLng(pos.latitude, pos.longitude));
+      if (pos.latitude.isFinite && pos.longitude.isFinite) {
+        if (mounted) setState(() => _userLatLng = ll.LatLng(pos.latitude, pos.longitude));
+      }
     });
+  }
+
+  /// Fetches a real road-following route from the free OSRM public API and
+  /// decodes the returned polyline into map points. Falls back to a straight
+  /// line if the request fails (offline / no network).
+  Future<void> _fetchRoute() async {
+    final user = _userLatLng;
+    if (user == null || _routeLoading) return;
+    _routeLoading = true;
+
+    final spot = _spotLatLng;
+    // OSRM expects lon,lat order
+    final url = 'https://router.project-osrm.org/route/v1/driving/'
+        '${user.longitude},${user.latitude};${spot.longitude},${spot.latitude}'
+        '?overview=full&geometries=polyline';
+
+    try {
+      final httpClient = HttpClient();
+      final request = await httpClient.getUrl(Uri.parse(url)).timeout(const Duration(seconds: 8));
+      final response = await request.close().timeout(const Duration(seconds: 8));
+      if (response.statusCode == 200) {
+        final body = await response.transform(utf8.decoder).join();
+        final json = jsonDecode(body) as Map<String, dynamic>;
+        final routes = json['routes'] as List?;
+        if (routes != null && routes.isNotEmpty) {
+          final geometry = (routes.first as Map<String, dynamic>)['geometry'] as String;
+          final points = _decodePolyline(geometry);
+          if (points.length >= 2 && mounted) {
+            setState(() => _routePoints = points);
+          }
+        }
+      }
+      httpClient.close();
+    } catch (_) {
+      // Network failure — keep the straight-line fallback
+    } finally {
+      _routeLoading = false;
+    }
   }
 
   void _fitBounds() {
     if (_fitted || _userLatLng == null) return;
+    final user = _userLatLng!;
+    final spot = _spotLatLng;
+    // Guard against invalid coordinates before fitting the camera
+    if (!user.latitude.isFinite || !user.longitude.isFinite ||
+        !spot.latitude.isFinite || !spot.longitude.isFinite) return;
     _fitted = true;
-    final bounds = LatLngBounds.fromPoints([_userLatLng!, _spotLatLng]);
+    final bounds = LatLngBounds.fromPoints([user, spot]);
     _mapController.fitCamera(CameraFit.bounds(bounds: bounds, padding: const EdgeInsets.all(64)));
   }
 
   void _recenter() {
-    _mapController.move(_userLatLng ?? _spotLatLng, 15.5);
+    final target = _userLatLng ?? _spotLatLng;
+    if (!target.latitude.isFinite || !target.longitude.isFinite) return;
+    _mapController.move(target, 15.5);
   }
 
   @override
@@ -154,11 +209,19 @@ class _NavigationScreenState extends State<NavigationScreen> {
                             ),
                             if (_userLatLng != null)
                               PolylineLayer(polylines: [
+                                // Route casing (dark outline) for a Google-Maps look
                                 Polyline(
-                                  points: [_userLatLng!, _spotLatLng],
-                                  strokeWidth: 4,
+                                  points: _routePoints ?? [_userLatLng!, _spotLatLng],
+                                  strokeWidth: 9,
+                                  color: const Color(0xFF2B3A55),
+                                  borderStrokeWidth: 2,
+                                  borderColor: Colors.white,
+                                ),
+                                // Route fill (accent) on top
+                                Polyline(
+                                  points: _routePoints ?? [_userLatLng!, _spotLatLng],
+                                  strokeWidth: 5,
                                   color: AppTheme.accent,
-                                  pattern: const StrokePattern.dotted(),
                                 ),
                               ]),
                             MarkerLayer(markers: [
@@ -239,50 +302,84 @@ class _NavigationScreenState extends State<NavigationScreen> {
                   borderRadius: BorderRadius.circular(20),
                   border: Border.all(color: AppTheme.border, width: 1.5),
                 ),
-                child: live.isAwaitingArrival
-                    ? Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          ArrivalCountdown(
-                            booking: live,
-                            onExpired: () {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(
-                                  content: Text('Booking auto-cancelled — arrival window expired', style: GoogleFonts.inter(fontWeight: FontWeight.w600)),
-                                  behavior: SnackBarBehavior.floating,
-                                  backgroundColor: AppTheme.red,
-                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                                ),
-                              );
-                            },
-                          ),
-                          const SizedBox(height: 10),
-                          TextButton(
-                            onPressed: () {
-                              context.read<AppState>().cancelBooking(live);
-                              Navigator.pop(context);
-                            },
-                            style: TextButton.styleFrom(foregroundColor: AppTheme.red, minimumSize: const Size(0, 32)),
-                            child: Text('Cancel Booking', style: GoogleFonts.inter(fontSize: 12.5, fontWeight: FontWeight.w700)),
-                          ),
-                        ],
-                      )
-                    : Row(
-                        children: [
-                          Container(
-                            width: 44, height: 44,
-                            decoration: BoxDecoration(color: AppTheme.green.withOpacity(0.12), shape: BoxShape.circle),
-                            child: const Icon(Icons.check_rounded, color: AppTheme.green, size: 24),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Text(
-                              live.status == BookingStatus.active ? "You've arrived — enjoy your stay!" : 'This booking has ended.',
-                              style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w700, color: AppTheme.text1),
+                child: SingleChildScrollView(
+                  child: live.isAwaitingArrival
+                      ? Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            ArrivalCountdown(
+                              booking: live,
+                              onExpired: () {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text('Booking auto-cancelled — arrival window expired', style: GoogleFonts.inter(fontWeight: FontWeight.w600)),
+                                    behavior: SnackBarBehavior.floating,
+                                    backgroundColor: AppTheme.red,
+                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                                  ),
+                                );
+                              },
                             ),
-                          ),
-                        ],
-                      ),
+                            const SizedBox(height: 10),
+                            TextButton(
+                              onPressed: () {
+                                context.read<AppState>().cancelBooking(live);
+                                Navigator.pop(context);
+                              },
+                              style: TextButton.styleFrom(foregroundColor: AppTheme.red, minimumSize: const Size(0, 32)),
+                              child: Text('Cancel Booking', style: GoogleFonts.inter(fontSize: 12.5, fontWeight: FontWeight.w700)),
+                            ),
+                          ],
+                        )
+                      : Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Row(
+                              children: [
+                                Container(
+                                  width: 44, height: 44,
+                                  decoration: BoxDecoration(color: AppTheme.green.withOpacity(0.12), shape: BoxShape.circle),
+                                  child: const Icon(Icons.check_rounded, color: AppTheme.green, size: 24),
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Text(
+                                    live.status == BookingStatus.active ? "You've arrived — enjoy your stay!" : 'This booking has ended.',
+                                    style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w700, color: AppTheme.text1),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            if (live.status == BookingStatus.active) ...[
+                              const SizedBox(height: 14),
+                              SizedBox(
+                                width: double.infinity,
+                                height: 48,
+                                child: ElevatedButton(
+                                  onPressed: () {
+                                    context.read<AppState>().completeBooking(live);
+                                    Navigator.push(context, MaterialPageRoute(builder: (_) => PaymentScreen(booking: live)));
+                                  },
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: AppTheme.accentDark,
+                                    foregroundColor: Colors.white,
+                                    elevation: 0,
+                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                                  ),
+                                  child: Row(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      const Icon(Icons.exit_to_app_rounded, size: 18),
+                                      const SizedBox(width: 8),
+                                      Text('Exit Parking & Pay', style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w800)),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                ),
               ),
             ),
           ],
@@ -348,4 +445,40 @@ class _MapCornerTimerState extends State<_MapCornerTimer> {
       ),
     );
   }
+}
+
+/// Decodes a Google-encoded polyline string (as returned by OSRM with
+/// `geometries=polyline`) into a list of [ll.LatLng] points.
+List<ll.LatLng> _decodePolyline(String encoded) {
+  final points = <ll.LatLng>[];
+  int index = 0;
+  final len = encoded.length;
+  int lat = 0;
+  int lng = 0;
+
+  while (index < len) {
+    int result = 0;
+    int shift = 0;
+    int b;
+    do {
+      b = encoded.codeUnitAt(index++) - 63;
+      result |= (b & 0x1f) << shift;
+      shift += 5;
+    } while (b >= 0x20);
+    final dlat = (result & 1) != 0 ? ~(result >> 1) : (result >> 1);
+    lat += dlat;
+
+    shift = 0;
+    result = 0;
+    do {
+      b = encoded.codeUnitAt(index++) - 63;
+      result |= (b & 0x1f) << shift;
+      shift += 5;
+    } while (b >= 0x20);
+    final dlng = (result & 1) != 0 ? ~(result >> 1) : (result >> 1);
+    lng += dlng;
+
+    points.add(ll.LatLng(lat / 1e5, lng / 1e5));
+  }
+  return points;
 }

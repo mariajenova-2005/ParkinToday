@@ -23,7 +23,7 @@ class _OffersScreenState extends State<OffersScreen> with SingleTickerProviderSt
   void dispose() { _tabs.dispose(); super.dispose(); }
 
   static const _offers = [
-    _Offer(code: 'PARK30', title: '30% Off First Booking', sub: 'Valid on all parking slots', expiry: 'Expires 31 Jul 2024', color: AppTheme.accentDark, icon: Icons.directions_car_filled_rounded, bg: AppTheme.parkingBg),
+    _Offer(code: 'PARK30', title: '30% Off First Booking', sub: 'Valid on all parking slots', expiry: 'Expires 31 Dec 2026', color: AppTheme.accentDark, icon: Icons.directions_car_filled_rounded, bg: AppTheme.parkingBg),
     _Offer(code: 'WEEKEND25', title: '25% Off Weekends', sub: 'Saturday & Sunday only', expiry: 'Expires every Sunday', color: AppTheme.offersFg, icon: Icons.wb_sunny_rounded, bg: AppTheme.offersBg),
   ];
 

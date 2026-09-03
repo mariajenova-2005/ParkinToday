@@ -53,22 +53,20 @@ class ParkingSpot {
 class Booking {
   final String id;
   final ParkingSpot spot;
-  final String? vehicleModel;
-  final String? vehiclePlate;
   final DateTime bookedAt;
   final DateTime arriveBy; // bookedAt + 30 minutes
   BookingStatus status;
   DateTime? arrivedAt;
+  DateTime? exitedAt;
 
   Booking({
     required this.id,
     required this.spot,
-    this.vehicleModel,
-    this.vehiclePlate,
     required this.bookedAt,
     required this.arriveBy,
     this.status = BookingStatus.awaitingArrival,
     this.arrivedAt,
+    this.exitedAt,
   });
 
   Duration get timeRemaining {
@@ -77,39 +75,19 @@ class Booking {
   }
 
   bool get isAwaitingArrival => status == BookingStatus.awaitingArrival;
-}
 
-class EVStation {
-  final int id;
-  final String name;
-  final String address;
-  final String distance;
-  final int available;
-  final int total;
-  final String pricePerKwh;
-  final String chargerType;
-  final String power;
-  final String connector;
-  final LatLng coords;
+  /// Actual time parked (from arrival to exit). Zero if not yet exited.
+  Duration get parkedDuration {
+    if (arrivedAt == null) return Duration.zero;
+    final end = exitedAt ?? DateTime.now();
+    final d = end.difference(arrivedAt!);
+    return d.isNegative ? Duration.zero : d;
+  }
 
-  const EVStation({
-    required this.id,
-    required this.name,
-    required this.address,
-    required this.distance,
-    required this.available,
-    required this.total,
-    required this.pricePerKwh,
-    required this.chargerType,
-    required this.power,
-    required this.connector,
-    required this.coords,
-  });
-
-  SpotStatus get status {
-    if (available == 0) return SpotStatus.full;
-    if (available == 1) return SpotStatus.limited;
-    return SpotStatus.available;
+  /// Total cost based on actual parking time at the spot's hourly rate.
+  double get totalCost {
+    final hours = parkedDuration.inMinutes / 60.0;
+    return (spot.priceNum * hours).clamp(0, double.infinity);
   }
 }
 
@@ -122,12 +100,4 @@ final List<ParkingSpot> mockParkingSpots = [
   ParkingSpot(id: 3, name: 'Taj Coromandel Parking', address: 'Nungambakkam High Rd', distance: '510 m', available: 0, total: 40, pricePerHour: '₹25/hr', type: SpotType.covered, coords: LatLng(_base.latitude + 0.0025, _base.longitude - 0.0015)),
   ParkingSpot(id: 4, name: 'Sterling Road Junction', address: 'Sterling Rd, Nungambakkam', distance: '780 m', available: 15, total: 60, pricePerHour: '₹15/hr', type: SpotType.open, coords: LatLng(_base.latitude - 0.0030, _base.longitude - 0.0010)),
   ParkingSpot(id: 5, name: 'Ispahani Centre Basement', address: 'Nungambakkam High Rd', distance: '950 m', available: 2, total: 30, pricePerHour: '₹40/hr', type: SpotType.covered, coords: LatLng(_base.latitude + 0.0040, _base.longitude + 0.0025)),
-];
-
-final List<EVStation> mockEVStations = [
-  EVStation(id: 1, name: 'Tata Power EZ Charge', address: 'Nungambakkam, Chennai', distance: '180 m', available: 3, total: 4, pricePerKwh: '₹18/kWh', chargerType: 'DC Fast', power: '60 kW', connector: 'CCS2', coords: LatLng(_base.latitude + 0.0015, _base.longitude + 0.0010)),
-  EVStation(id: 2, name: 'Zeon Charging Hub', address: 'Khadar Nawaz Khan Rd, Nungambakkam', distance: '420 m', available: 1, total: 2, pricePerKwh: '₹22/kWh', chargerType: 'DC Super', power: '120 kW', connector: 'CCS2', coords: LatLng(_base.latitude - 0.0015, _base.longitude + 0.0018)),
-  EVStation(id: 3, name: 'Jio-bp Pulse Station', address: 'Sterling Rd, Nungambakkam', distance: '650 m', available: 0, total: 4, pricePerKwh: '₹16/kWh', chargerType: 'AC Charger', power: '22 kW', connector: 'Type 2', coords: LatLng(_base.latitude + 0.0028, _base.longitude - 0.0020)),
-  EVStation(id: 4, name: 'ChargeZone Hub', address: 'Haddows Road, Nungambakkam', distance: '810 m', available: 4, total: 6, pricePerKwh: '₹19/kWh', chargerType: 'DC Fast', power: '50 kW', connector: 'CCS2 & CHAdeMO', coords: LatLng(_base.latitude - 0.0035, _base.longitude - 0.0012)),
-  EVStation(id: 5, name: 'Shell Recharge Point', address: 'Chetpet, Near Nungambakkam', distance: '1.2 km', available: 2, total: 2, pricePerKwh: '₹24/kWh', chargerType: 'DC Super', power: '150 kW', connector: 'CCS2', coords: LatLng(_base.latitude + 0.0045, _base.longitude + 0.0030)),
 ];

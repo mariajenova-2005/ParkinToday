@@ -3,7 +3,6 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import '../models/app_state.dart';
 import '../theme/app_theme.dart';
-import 'profile_setup_screen.dart';
 import 'parking_history_screen.dart';
 import 'wallet_screen.dart';
 import 'auth_screen.dart';
@@ -107,12 +106,6 @@ class ProfileScreen extends StatelessWidget {
 
                 const SizedBox(height: 12),
 
-                // Vehicles
-                _VehiclesSection(user: user),
-                const SizedBox(height: 12),
-
-
-
                 // Menu sections
                 ...menuSections.map((sec) => Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -143,7 +136,6 @@ class ProfileScreen extends StatelessWidget {
                                     const SizedBox(width: 14),
                                     Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                                       Text(item.label, style: GoogleFonts.inter(fontSize: 14.5, fontWeight: FontWeight.w700, color: AppTheme.text1)),
-                                      if (item.sub != null) Text(item.sub!, style: GoogleFonts.inter(fontSize: 12, color: AppTheme.offersFg, fontWeight: FontWeight.w800)),
                                     ])),
                                     const Icon(Icons.chevron_right_rounded, color: AppTheme.text3, size: 20),
                                   ]),
@@ -187,88 +179,5 @@ class ProfileScreen extends StatelessWidget {
   }
 }
 
-class _VehiclesSection extends StatelessWidget {
-  final UserProfile? user;
-  const _VehiclesSection({this.user});
-
-  @override
-  Widget build(BuildContext context) {
-    final vehicles = user?.vehicles ?? [];
-    return Container(
-      color: AppTheme.card,
-      padding: const EdgeInsets.all(20),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(children: [
-            Text('My Vehicles', style: GoogleFonts.inter(fontSize: 15, fontWeight: FontWeight.w800, color: AppTheme.text1, letterSpacing: -0.2)),
-            const Spacer(),
-            GestureDetector(
-              onTap: () => showModalBottomSheet(
-                context: context, isScrollControlled: true, backgroundColor: Colors.transparent,
-                builder: (_) => const AddVehicleSheet(),
-              ),
-              child: Container(
-                width: 32, height: 32,
-                decoration: BoxDecoration(color: AppTheme.accent, borderRadius: BorderRadius.circular(10)),
-                child: const Icon(Icons.add_rounded, color: AppTheme.text1, size: 18),
-              ),
-            ),
-          ]),
-          const SizedBox(height: 14),
-          if (vehicles.isEmpty)
-            Center(child: Text('No vehicles added', style: GoogleFonts.inter(fontSize: 13, color: AppTheme.text3, fontWeight: FontWeight.w500)))
-          else
-            ...vehicles.map((v) => Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: Container(
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: AppTheme.bg, borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: v.isDefault ? AppTheme.accentDark : AppTheme.border, width: 1.5),
-                ),
-                child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
-                  Text(v.type.emoji, style: const TextStyle(fontSize: 22)),
-                  const SizedBox(width: 10),
-                  Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(v.model,
-                      overflow: TextOverflow.ellipsis,
-                      style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w800, color: AppTheme.text1)),
-                    const SizedBox(height: 4),
-                    Text(v.plate,
-                      overflow: TextOverflow.ellipsis,
-                      style: GoogleFonts.spaceMono(fontSize: 12, fontWeight: FontWeight.w700, color: AppTheme.text2, letterSpacing: 1.0)),
-                    if (v.rcImagePath != null && v.rcImagePath!.isNotEmpty) ...[
-                      const SizedBox(height: 6),
-                      Row(mainAxisSize: MainAxisSize.min, children: [
-                        const Icon(Icons.verified_rounded, size: 13, color: AppTheme.green),
-                        const SizedBox(width: 4),
-                        Text('RC book uploaded', style: GoogleFonts.inter(fontSize: 10.5, fontWeight: FontWeight.w800, color: AppTheme.green)),
-                      ]),
-                    ],
-                  ])),
-                  const SizedBox(width: 8),
-                  if (v.isDefault)
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                      decoration: BoxDecoration(color: AppTheme.accent.withOpacity(0.2), borderRadius: BorderRadius.circular(20)),
-                      child: Text('Default', style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.w800, color: AppTheme.accentDark)),
-                    )
-                  else
-                    GestureDetector(
-                      onTap: () => context.read<AppState>().setDefaultVehicle(v.id),
-                      child: Text('Set default',
-                        overflow: TextOverflow.ellipsis,
-                        style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w700, color: AppTheme.accentDark)),
-                    ),
-                ]),
-              ),
-            )),
-        ],
-      ),
-    );
-  }
-}
-
 class _Section { final String title; final List<_MenuItem> items; const _Section({required this.title, required this.items}); }
-class _MenuItem { final IconData icon; final String label; final String? sub; final Widget? screen; const _MenuItem({required this.icon, required this.label, this.sub, this.screen}); }
+class _MenuItem { final IconData icon; final String label; final Widget? screen; const _MenuItem({required this.icon, required this.label, this.screen}); }

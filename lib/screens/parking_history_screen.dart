@@ -13,11 +13,11 @@ class _ParkingHistoryScreenState extends State<ParkingHistoryScreen> {
   int? _expanded;
 
   static const _sessions = [
-    _Session(id: 'BK0012', spot: 'Valluvar Kottam Parking', location: 'Nungambakkam, Chennai', date: 'Today', entry: '09:15 AM', exit: '11:45 AM', duration: '2h 30m', amount: 50, vehicle: 'TN09CD1234'),
-    _Session(id: 'BK0011', spot: 'Khader Nawaz Khan Rd', location: 'Khadar Nawaz Khan Rd, Nungambakkam', date: 'Yesterday', entry: '02:00 PM', exit: '05:30 PM', duration: '3h 30m', amount: 105, vehicle: 'TN09CD1234'),
-    _Session(id: 'BK0010', spot: 'Taj Coromandel Parking', location: 'Nungambakkam High Rd, Chennai', date: '20 Jun', entry: '10:00 AM', exit: '12:00 PM', duration: '2h 00m', amount: 30, vehicle: 'TN09CD1234'),
-    _Session(id: 'BK0009', spot: 'Sterling Road Junction', location: 'Sterling Rd, Nungambakkam', date: '18 Jun', entry: '04:00 PM', exit: '06:15 PM', duration: '2h 15m', amount: 56, vehicle: 'TN09CD1234'),
-    _Session(id: 'BK0008', spot: 'Ispahani Centre Basement', location: 'Nungambakkam High Rd, Chennai', date: '15 Jun', entry: '08:30 AM', exit: '06:30 PM', duration: '10h 00m', amount: 400, vehicle: 'TN09CD1234'),
+    _Session(id: 'BK0012', spot: 'Valluvar Kottam Parking', location: 'Nungambakkam, Chennai', date: 'Today', entry: '09:15 AM', exit: '11:45 AM', duration: '2h 30m', amount: 50),
+    _Session(id: 'BK0011', spot: 'Khader Nawaz Khan Rd', location: 'Khadar Nawaz Khan Rd, Nungambakkam', date: 'Yesterday', entry: '02:00 PM', exit: '05:30 PM', duration: '3h 30m', amount: 105),
+    _Session(id: 'BK0010', spot: 'Taj Coromandel Parking', location: 'Nungambakkam High Rd, Chennai', date: '20 Jun', entry: '10:00 AM', exit: '12:00 PM', duration: '2h 00m', amount: 30),
+    _Session(id: 'BK0009', spot: 'Sterling Road Junction', location: 'Sterling Rd, Nungambakkam', date: '18 Jun', entry: '04:00 PM', exit: '06:15 PM', duration: '2h 15m', amount: 56),
+    _Session(id: 'BK0008', spot: 'Ispahani Centre Basement', location: 'Nungambakkam High Rd, Chennai', date: '15 Jun', entry: '08:30 AM', exit: '06:30 PM', duration: '10h 00m', amount: 400),
   ];
 
   static const _stats = [
@@ -214,7 +214,6 @@ class _ParkingHistoryScreenState extends State<ParkingHistoryScreen> {
                                   const Divider(height: 1),
                                   const SizedBox(height: 14),
                                   _DetailRow(label: 'Booking ID', value: s.id),
-                                  _DetailRow(label: 'Vehicle Plate', value: s.vehicle),
                                   _DetailRow(label: 'Status', value: 'Completed', valueColor: AppTheme.green),
                                   const SizedBox(height: 14),
                                   GestureDetector(
@@ -268,9 +267,9 @@ class _DetailRow extends StatelessWidget {
 }
 
 class _Session {
-  final String id, spot, location, date, entry, exit, duration, vehicle;
+  final String id, spot, location, date, entry, exit, duration;
   final int amount;
-  const _Session({required this.id, required this.spot, required this.location, required this.date, required this.entry, required this.exit, required this.duration, required this.amount, required this.vehicle});
+  const _Session({required this.id, required this.spot, required this.location, required this.date, required this.entry, required this.exit, required this.duration, required this.amount});
 }
 
 class _Stat {

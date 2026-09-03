@@ -368,17 +368,17 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       decoration: BoxDecoration(
-        color: AppTheme.evBg,
+        color: AppTheme.infoBg,
         border: Border.all(color: AppTheme.border),
         borderRadius: BorderRadius.circular(14),
       ),
       child: Row(
         children: [
-          const Icon(Icons.info_outline_rounded, color: AppTheme.evFg, size: 18),
+          const Icon(Icons.info_outline_rounded, color: AppTheme.infoFg, size: 18),
           const SizedBox(width: 8),
           Text(
             'Demo code is $_demoOtp',
-            style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w700, color: AppTheme.evFg),
+            style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w700, color: AppTheme.infoFg),
           ),
         ],
       ),

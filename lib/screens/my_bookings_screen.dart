@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
@@ -6,6 +7,7 @@ import '../models/parking_models.dart';
 import '../theme/app_theme.dart';
 import '../widgets/arrival_countdown.dart';
 import 'navigation_screen.dart';
+import 'payment_screen.dart';
 
 class MyBookingsScreen extends StatelessWidget {
   const MyBookingsScreen({super.key});
@@ -171,9 +173,13 @@ class _ActiveBookingCard extends StatelessWidget {
                     Expanded(
                       child: _InfoCol(label: 'Rate', value: booking.spot.pricePerHour),
                     ),
-                    _InfoCol(label: 'Vehicle', value: booking.vehiclePlate ?? '—', crossAxisAlignment: CrossAxisAlignment.end),
                   ],
                 ),
+
+                if (booking.status == BookingStatus.active) ...[
+                  const SizedBox(height: 16),
+                  _ParkingTimer(booking: booking),
+                ],
 
                 if (awaiting) ...[
                   const SizedBox(height: 20),
@@ -212,6 +218,31 @@ class _ActiveBookingCard extends StatelessWidget {
                       onPressed: () => context.read<AppState>().cancelBooking(booking),
                       style: TextButton.styleFrom(foregroundColor: AppTheme.red),
                       child: Text('Cancel Booking', style: GoogleFonts.inter(fontSize: 13.5, fontWeight: FontWeight.w700)),
+                    ),
+                  ),
+                ] else if (booking.status == BookingStatus.active) ...[
+                  SizedBox(
+                    width: double.infinity,
+                    height: 54,
+                    child: ElevatedButton(
+                      onPressed: () {
+                        context.read<AppState>().completeBooking(booking);
+                        Navigator.push(context, MaterialPageRoute(builder: (_) => PaymentScreen(booking: booking)));
+                      },
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppTheme.accentDark,
+                        foregroundColor: Colors.white,
+                        elevation: 0,
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          const Icon(Icons.exit_to_app_rounded, size: 20),
+                          const SizedBox(width: 8),
+                          Text('Exit Parking & Pay', style: GoogleFonts.inter(fontSize: 15, fontWeight: FontWeight.w800)),
+                        ],
+                      ),
                     ),
                   ),
                 ] else ...[
@@ -280,6 +311,13 @@ class _PastBookingTile extends StatelessWidget {
                   cancelled ? 'Cancelled — arrival window expired' : 'Completed',
                   style: GoogleFonts.inter(fontSize: 11.5, fontWeight: FontWeight.w600, color: tint),
                 ),
+                if (!cancelled && booking.status == BookingStatus.completed) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    '${_fmtDuration(booking.parkedDuration)} · ₹${booking.totalCost.toStringAsFixed(2)}',
+                    style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.w600, color: AppTheme.text2),
+                  ),
+                ],
               ],
             ),
           ),
@@ -293,23 +331,99 @@ class _PastBookingTile extends StatelessWidget {
 class _InfoCol extends StatelessWidget {
   final String label;
   final String value;
-  final CrossAxisAlignment crossAxisAlignment;
 
   const _InfoCol({
     required this.label,
     required this.value,
-    this.crossAxisAlignment = CrossAxisAlignment.start,
   });
 
   @override
   Widget build(BuildContext context) {
     return Column(
-      crossAxisAlignment: crossAxisAlignment,
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(label, style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.w600, color: AppTheme.text3)),
         const SizedBox(height: 4),
         Text(value, style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w700, color: AppTheme.text1)),
       ],
+    );
+  }
+}
+
+String _fmtDuration(Duration d) {
+  final h = d.inHours;
+  final m = d.inMinutes % 60;
+  if (h > 0) return '${h}h ${m}m';
+  return '${m}m';
+}
+
+/// Live elapsed parking timer shown while the booking is active.
+class _ParkingTimer extends StatefulWidget {
+  final Booking booking;
+  const _ParkingTimer({required this.booking});
+
+  @override
+  State<_ParkingTimer> createState() => _ParkingTimerState();
+}
+
+class _ParkingTimerState extends State<_ParkingTimer> {
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (!mounted) return;
+      setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  String _fmt(Duration d) {
+    final h = d.inHours.toString().padLeft(2, '0');
+    final m = (d.inMinutes % 60).toString().padLeft(2, '0');
+    final s = (d.inSeconds % 60).toString().padLeft(2, '0');
+    return '$h:$m:$s';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final d = widget.booking.parkedDuration;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      decoration: BoxDecoration(
+        color: AppTheme.green.withOpacity(0.08),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppTheme.green.withOpacity(0.3)),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.timer_rounded, color: AppTheme.green, size: 20),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Parking Time', style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.w600, color: AppTheme.text2)),
+                const SizedBox(height: 2),
+                Text(
+                  _fmt(d),
+                  style: GoogleFonts.spaceMono(fontSize: 18, fontWeight: FontWeight.w800, color: AppTheme.green, letterSpacing: 1),
+                ),
+              ],
+            ),
+          ),
+          Text(
+            '₹${widget.booking.totalCost.toStringAsFixed(2)}',
+            style: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.w900, color: AppTheme.text1),
+          ),
+        ],
+      ),
     );
   }
 }

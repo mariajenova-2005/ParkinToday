@@ -82,7 +82,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Future<void> _confirmClearCache() async {
     final confirmed = await _confirmDialog(
       title: 'Clear Cache?',
-      message: 'This clears temporary data such as cached map tiles and images. Your profile, vehicles and bookings are not affected.',
+      message: 'This clears temporary data such as cached map tiles and images. Your profile and bookings are not affected.',
       confirmLabel: 'Clear',
       confirmColor: AppTheme.accentDark,
     );
@@ -225,7 +225,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'This permanently deletes your profile, vehicles and saved preferences. This cannot be undone.',
+                  'This permanently deletes your profile and saved preferences. This cannot be undone.',
                   style: GoogleFonts.inter(color: AppTheme.text2, fontSize: 13, fontWeight: FontWeight.w500, height: 1.4),
                 ),
                 const SizedBox(height: 14),
@@ -559,10 +559,9 @@ class _HelpCenterSheet extends StatelessWidget {
   const _HelpCenterSheet();
 
   static const _faqs = [
-    ('How do I book a parking spot?', 'Go to Find Parking, choose a location on the map, select a slot and confirm your booking with your default vehicle.'),
+    ('How do I book a parking spot?', 'Go to Find Parking, choose a location on the map, select a slot and confirm your booking.'),
     ('How do I cancel a booking?', 'Open My Bookings, select the active booking and tap Cancel. Refunds follow the cancellation policy shown at booking time.'),
     ('How do I add money to my wallet?', 'Go to Wallet & Payments from your Profile tab and tap Add Money to top up using UPI, card or netbanking.'),
-    ('How do I add another vehicle?', 'From the Profile tab, tap the + button in the My Vehicles section and fill in your vehicle details.'),
     ('I was charged incorrectly, what do I do?', 'Contact support below with your booking ID and our team will review and resolve it within 24-48 hours.'),
   ];
 
@@ -715,7 +714,7 @@ const _privacyPolicyText = '''
 ParkinToday ("we", "our", "us") respects your privacy. This policy explains what information we collect and how we use it.
 
 1. Information We Collect
-We collect your name, phone number, vehicle details and approximate location to help you find and book parking spots near you.
+We collect your name, phone number and approximate location to help you find and book parking spots near you.
 
 2. How We Use Your Information
 Your data is used to process bookings, send booking-related alerts, improve app performance and provide customer support.
@@ -740,7 +739,7 @@ const _termsText = '''
 By using the ParkinToday app, you agree to the following terms.
 
 1. Using the App
-You must provide accurate profile and vehicle information. You are responsible for keeping your account secure.
+You must provide accurate profile information. You are responsible for keeping your account secure.
 
 2. Bookings & Payments
 Parking bookings are subject to availability and the pricing shown at the time of booking. Wallet top-ups are non-transferable.

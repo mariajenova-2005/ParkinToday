@@ -5,9 +5,10 @@ import '../models/app_state.dart';
 import 'auth_screen.dart';
 import 'main_shell.dart';
 
-// ── Palette (ported exactly from the RN splash) ──
+// ── Brand palette ──
 const Color _kCyan = Color(0xFF00B4D8);
-const Color _kSlate = Color(0xFF222A30);
+const Color _kCyanLight = Color(0xFF63F3FF);
+const Color _kSlate = Color(0xFF0F1720);
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
@@ -16,97 +17,109 @@ class SplashScreen extends StatefulWidget {
 }
 
 class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMixin {
-  // Phase 1: pin drop + fingerprint lines drawing themselves
+  // ── Phase 1: Logo draw-in (0.0s – 1.0s) ──
+  late final AnimationController _logoDrawCtrl;
+  late final Animation<double> _logoDrawProgress;
+
+  // ── Phase 2: Pin drop + glow (0.6s – 1.4s) ──
   late final AnimationController _pinCtrl;
   late final Animation<double> _pinTranslateY;
+  late final Animation<double> _pinScale;
 
-  late final AnimationController _p1Ctrl, _p2Ctrl, _p3Ctrl;
-  late final Animation<double> _p1Progress, _p2Progress, _p3Progress;
-
-  // Phase 2: logo settles + brand text reveals + loading dots pulse
-  late final AnimationController _logoCtrl;
-  late final Animation<double> _logoScale;
-  late final Animation<double> _logoTranslateY;
-
+  // ── Phase 3: Brand text reveal (1.0s – 1.8s) ──
   late final AnimationController _textCtrl;
   late final Animation<double> _textOpacity;
   late final Animation<double> _textTranslateY;
+  late final Animation<double> _textLetterSpacing;
+
+  // ── Phase 4: Tagline + loading dots (1.4s – 2.2s) ──
+  late final AnimationController _taglineCtrl;
+  late final Animation<double> _taglineOpacity;
 
   late final AnimationController _dotCtrl;
   late final Animation<double> _dotOpacity;
   late final Animation<double> _dotScale;
 
-  // Phase 3: exit zoom + fade
+  // ── Phase 5: Exit zoom + fade (2.0s – 2.5s) ──
   late final AnimationController _exitCtrl;
   late final Animation<double> _exitScale;
   late final Animation<double> _exitOpacity;
+
+  // ── Ambient background glow ──
+  late final AnimationController _glowCtrl;
+  late final Animation<double> _glowPulse;
 
   @override
   void initState() {
     super.initState();
 
-    // Pin drop — bouncy spring-like settle
-    _pinCtrl = AnimationController(vsync: this, duration: const Duration(milliseconds: 650));
-    _pinTranslateY = Tween<double>(begin: -400, end: 0).animate(CurvedAnimation(parent: _pinCtrl, curve: Curves.elasticOut));
+    // Logo fingerprint draws itself stroke-by-stroke
+    _logoDrawCtrl = AnimationController(vsync: this, duration: const Duration(milliseconds: 900));
+    _logoDrawProgress = CurvedAnimation(parent: _logoDrawCtrl, curve: Curves.easeInOutCubic);
 
-    // Fingerprint lines self-draw, staggered
-    _p1Ctrl = AnimationController(vsync: this, duration: const Duration(milliseconds: 350));
-    _p2Ctrl = AnimationController(vsync: this, duration: const Duration(milliseconds: 350));
-    _p3Ctrl = AnimationController(vsync: this, duration: const Duration(milliseconds: 350));
-    _p1Progress = CurvedAnimation(parent: _p1Ctrl, curve: Curves.easeOutQuad);
-    _p2Progress = CurvedAnimation(parent: _p2Ctrl, curve: Curves.easeOutQuad);
-    _p3Progress = CurvedAnimation(parent: _p3Ctrl, curve: Curves.easeOutQuad);
+    // Map pin drops with a bouncy settle
+    _pinCtrl = AnimationController(vsync: this, duration: const Duration(milliseconds: 700));
+    _pinTranslateY = Tween<double>(begin: -320, end: 0).animate(CurvedAnimation(parent: _pinCtrl, curve: Curves.elasticOut));
+    _pinScale = TweenSequence<double>([
+      TweenSequenceItem(tween: Tween(begin: 0.6, end: 1.15), weight: 60),
+      TweenSequenceItem(tween: Tween(begin: 1.15, end: 1.0), weight: 40),
+    ]).animate(CurvedAnimation(parent: _pinCtrl, curve: Curves.easeOut));
 
-    // Logo settles slightly smaller and shifts up to make room for the brand text
-    _logoCtrl = AnimationController(vsync: this, duration: const Duration(milliseconds: 500));
-    _logoScale = Tween<double>(begin: 1.0, end: 0.85).animate(CurvedAnimation(parent: _logoCtrl, curve: Curves.easeInOut));
-    _logoTranslateY = Tween<double>(begin: 0.0, end: -25.0).animate(CurvedAnimation(parent: _logoCtrl, curve: Curves.easeInOut));
+    // Brand text slides up + letter-spacing expands
+    _textCtrl = AnimationController(vsync: this, duration: const Duration(milliseconds: 600));
+    _textOpacity = CurvedAnimation(parent: _textCtrl, curve: Curves.easeOut);
+    _textTranslateY = Tween<double>(begin: 30.0, end: 0.0).animate(CurvedAnimation(parent: _textCtrl, curve: Curves.easeOutCubic));
+    _textLetterSpacing = Tween<double>(begin: 6.0, end: -0.5).animate(CurvedAnimation(parent: _textCtrl, curve: Curves.easeOut));
 
-    // Brand text reveal
-    _textCtrl = AnimationController(vsync: this, duration: const Duration(milliseconds: 500));
-    _textOpacity = CurvedAnimation(parent: _textCtrl, curve: Curves.easeInOut);
-    _textTranslateY = Tween<double>(begin: 40.0, end: 0.0).animate(CurvedAnimation(parent: _textCtrl, curve: Curves.easeOutQuad));
+    // Tagline fades in softly
+    _taglineCtrl = AnimationController(vsync: this, duration: const Duration(milliseconds: 500));
+    _taglineOpacity = CurvedAnimation(parent: _taglineCtrl, curve: Curves.easeInOut);
 
-    // Loading dots pulse once
-    _dotCtrl = AnimationController(vsync: this, duration: const Duration(milliseconds: 650));
-    _dotOpacity = Tween<double>(begin: 0.0, end: 1.0).animate(CurvedAnimation(parent: _dotCtrl, curve: const Interval(0.0, 250 / 650)));
+    // Loading dots pulse
+    _dotCtrl = AnimationController(vsync: this, duration: const Duration(milliseconds: 700));
+    _dotOpacity = Tween<double>(begin: 0.0, end: 1.0).animate(CurvedAnimation(parent: _dotCtrl, curve: const Interval(0.0, 0.3)));
     _dotScale = TweenSequence<double>([
-      TweenSequenceItem(tween: Tween(begin: 0.0, end: 1.0), weight: 250),
-      TweenSequenceItem(tween: Tween(begin: 1.0, end: 1.3), weight: 200),
-      TweenSequenceItem(tween: Tween(begin: 1.3, end: 1.0), weight: 200),
+      TweenSequenceItem(tween: Tween(begin: 0.0, end: 1.0), weight: 30),
+      TweenSequenceItem(tween: Tween(begin: 1.0, end: 1.3), weight: 40),
+      TweenSequenceItem(tween: Tween(begin: 1.3, end: 1.0), weight: 30),
     ]).animate(_dotCtrl);
 
     // Exit — zoom forward + fade
     _exitCtrl = AnimationController(vsync: this, duration: const Duration(milliseconds: 500));
-    _exitScale = Tween<double>(begin: 1.0, end: 1.1).animate(CurvedAnimation(parent: _exitCtrl, curve: Curves.easeOutCubic));
+    _exitScale = Tween<double>(begin: 1.0, end: 1.12).animate(CurvedAnimation(parent: _exitCtrl, curve: Curves.easeOutCubic));
     _exitOpacity = Tween<double>(begin: 1.0, end: 0.0).animate(CurvedAnimation(parent: _exitCtrl, curve: Curves.easeOutCubic));
+
+    // Ambient glow pulse (loops)
+    _glowCtrl = AnimationController(vsync: this, duration: const Duration(milliseconds: 2400))..repeat(reverse: true);
+    _glowPulse = Tween<double>(begin: 0.6, end: 1.0).animate(CurvedAnimation(parent: _glowCtrl, curve: Curves.easeInOut));
 
     _runSequence();
   }
 
   Future<void> _runSequence() async {
-    // Phase 1: The Build-Up (0.0s – 1.2s)
-    _pinCtrl.forward();
-    Future.delayed(const Duration(milliseconds: 500), () {
-      if (mounted) _p1Ctrl.forward();
-    });
-    Future.delayed(const Duration(milliseconds: 650), () {
-      if (mounted) _p2Ctrl.forward();
-    });
-    Future.delayed(const Duration(milliseconds: 800), () {
-      if (mounted) _p3Ctrl.forward();
+    // Phase 1: Logo draws in
+    _logoDrawCtrl.forward();
+
+    // Phase 2: Pin drops after logo starts forming
+    Future.delayed(const Duration(milliseconds: 550), () {
+      if (mounted) _pinCtrl.forward();
     });
 
-    // Phase 2: The Text Reveal (1.2s – 2.0s)
-    Future.delayed(const Duration(milliseconds: 1200), () {
+    // Phase 3: Brand text reveals
+    Future.delayed(const Duration(milliseconds: 1000), () {
       if (!mounted) return;
-      _logoCtrl.forward();
       _textCtrl.forward();
+    });
+
+    // Phase 4: Tagline + dots
+    Future.delayed(const Duration(milliseconds: 1400), () {
+      if (!mounted) return;
+      _taglineCtrl.forward();
       _dotCtrl.forward();
     });
 
-    // Phase 3: Transition to App (2.0s – 2.5s)
-    await Future.delayed(const Duration(milliseconds: 2000));
+    // Phase 5: Transition to app
+    await Future.delayed(const Duration(milliseconds: 2100));
     if (!mounted) return;
 
     final appState = context.read<AppState>();
@@ -133,22 +146,15 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
 
   @override
   void dispose() {
+    _logoDrawCtrl.dispose();
     _pinCtrl.dispose();
-    _p1Ctrl.dispose();
-    _p2Ctrl.dispose();
-    _p3Ctrl.dispose();
-    _logoCtrl.dispose();
     _textCtrl.dispose();
+    _taglineCtrl.dispose();
     _dotCtrl.dispose();
     _exitCtrl.dispose();
+    _glowCtrl.dispose();
     super.dispose();
   }
-
-  Widget _dash(double width) => Container(
-        width: width,
-        height: 3,
-        decoration: BoxDecoration(color: _kCyan, borderRadius: BorderRadius.circular(1.5)),
-      );
 
   @override
   Widget build(BuildContext context) {
@@ -156,118 +162,155 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
       backgroundColor: _kSlate,
       body: AnimatedBuilder(
         animation: Listenable.merge([
-          _pinCtrl, _p1Ctrl, _p2Ctrl, _p3Ctrl, _logoCtrl, _textCtrl, _dotCtrl, _exitCtrl,
+          _logoDrawCtrl, _pinCtrl, _textCtrl, _taglineCtrl, _dotCtrl, _exitCtrl, _glowCtrl,
         ]),
         builder: (context, _) {
           return Opacity(
             opacity: _exitOpacity.value,
             child: Transform.scale(
               scale: _exitScale.value,
-              child: Center(
-                child: SizedBox(
-                  width: 150,
-                  height: 150,
-                  child: Stack(
-                    clipBehavior: Clip.none,
-                    alignment: Alignment.topCenter,
-                    children: [
-                      // ── Logo cluster (fingerprint + pin + dots) ──
-                      Transform.translate(
-                        offset: Offset(0, _logoTranslateY.value),
-                        child: Transform.scale(
-                          scale: _logoScale.value,
-                          child: Container(
-                            width: 150,
-                            height: 150,
-                            decoration: BoxDecoration(
-                              boxShadow: [
-                                BoxShadow(color: _kCyan.withOpacity(0.25), blurRadius: 12, offset: const Offset(0, 4)),
-                              ],
-                            ),
-                            child: Stack(
-                              clipBehavior: Clip.none,
-                              children: [
-                                CustomPaint(
-                                  size: const Size(150, 150),
-                                  painter: _FingerprintPainter(p1: _p1Progress.value, p2: _p2Progress.value, p3: _p3Progress.value, color: _kCyan),
-                                ),
-                                Positioned(
-                                  left: 88,
-                                  top: 82,
-                                  child: Transform.rotate(
-                                    angle: 0,
-                                    child: Transform.translate(
-                                      offset: Offset(0, _pinTranslateY.value),
-                                      child: CustomPaint(size: const Size(28, 28), painter: _PinPainter(fill: _kCyan, hole: _kSlate)),
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  // ── Gradient background ──
+                  _buildBackground(),
+
+                  // ── Center content ──
+                  Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        // Logo cluster
+                        SizedBox(
+                          width: 150,
+                          height: 150,
+                          child: Stack(
+                            clipBehavior: Clip.none,
+                            alignment: Alignment.topCenter,
+                            children: [
+                              // Glow behind logo
+                              Positioned(
+                                left: -30, top: -30,
+                                child: Container(
+                                  width: 210, height: 210,
+                                  decoration: BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    gradient: RadialGradient(
+                                      colors: [
+                                        _kCyan.withOpacity(0.25 * _glowPulse.value),
+                                        _kCyan.withOpacity(0.0),
+                                      ],
                                     ),
                                   ),
                                 ),
-                                Positioned(
-                                  left: 114,
-                                  top: 85,
-                                  child: Opacity(
-                                    opacity: _dotOpacity.value,
-                                    child: Transform.scale(scale: _dotScale.value, child: _dash(8)),
+                              ),
+                              // Fingerprint "P" mark
+                              CustomPaint(
+                                size: const Size(150, 150),
+                                painter: _FingerprintPainter(
+                                  progress: _logoDrawProgress.value,
+                                  color: _kCyan,
+                                ),
+                              ),
+                              // Map pin drop
+                              Positioned(
+                                left: 88,
+                                top: 82,
+                                child: Transform.translate(
+                                  offset: Offset(0, _pinTranslateY.value),
+                                  child: Transform.scale(
+                                    scale: _pinScale.value,
+                                    child: CustomPaint(
+                                      size: const Size(28, 28),
+                                      painter: _PinPainter(fill: _kCyan, hole: _kSlate),
+                                    ),
                                   ),
                                 ),
-                                Positioned(
-                                  left: 115,
-                                  top: 92,
-                                  child: Opacity(
-                                    opacity: _dotOpacity.value,
-                                    child: Transform.scale(scale: _dotScale.value, child: _dash(6)),
-                                  ),
-                                ),
-                                Positioned(
-                                  left: 124,
-                                  top: 92,
-                                  child: Opacity(
-                                    opacity: _dotOpacity.value,
-                                    child: Transform.scale(scale: _dotScale.value, child: _dash(6)),
-                                  ),
-                                ),
-                              ],
-                            ),
+                              ),
+                            ],
                           ),
                         ),
-                      ),
+                        const SizedBox(height: 24),
 
-                      // ── Brand text reveal, positioned just below the logo ──
-                      Positioned(
-                        top: 155,
-                        left: -50,
-                        width: 250,
-                        height: 50,
-                        child: ClipRect(
-                          child: Center(
-                            child: Opacity(
-                              opacity: _textOpacity.value,
-                              child: Transform.translate(
-                                offset: Offset(0, _textTranslateY.value),
-                                child: Text.rich(
-                                  TextSpan(
-                                    children: [
-                                      TextSpan(
-                                        text: 'ParkIn',
-                                        style: GoogleFonts.inter(fontSize: 32, fontWeight: FontWeight.w900, color: Colors.white, letterSpacing: -0.5),
+                        // ── Brand name ──
+                        ClipRect(
+                          child: Opacity(
+                            opacity: _textOpacity.value,
+                            child: Transform.translate(
+                              offset: Offset(0, _textTranslateY.value),
+                              child: Text.rich(
+                                TextSpan(
+                                  children: [
+                                    TextSpan(
+                                      text: 'ParkIn',
+                                      style: GoogleFonts.inter(
+                                        fontSize: 34,
+                                        fontWeight: FontWeight.w900,
+                                        color: Colors.white,
+                                        letterSpacing: _textLetterSpacing.value,
                                       ),
-                                      TextSpan(
-                                        text: 'Today',
-                                        style: GoogleFonts.inter(fontSize: 32, fontWeight: FontWeight.w900, color: _kCyan, letterSpacing: -0.5),
+                                    ),
+                                    TextSpan(
+                                      text: 'Today',
+                                      style: GoogleFonts.inter(
+                                        fontSize: 34,
+                                        fontWeight: FontWeight.w900,
+                                        color: _kCyan,
+                                        letterSpacing: _textLetterSpacing.value,
                                       ),
-                                    ],
-                                  ),
-                                  textAlign: TextAlign.center,
-                                  maxLines: 1,
+                                    ),
+                                  ],
                                 ),
+                                textAlign: TextAlign.center,
+                                maxLines: 1,
                               ),
                             ),
                           ),
                         ),
-                      ),
-                    ],
+                        const SizedBox(height: 10),
+
+                        // ── Tagline ──
+                        Opacity(
+                          opacity: _taglineOpacity.value,
+                          child: Text(
+                            'Find. Park. Go.',
+                            style: GoogleFonts.inter(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              color: Colors.white.withOpacity(0.6),
+                              letterSpacing: 3.0,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 40),
+
+                        // ── Loading dots ──
+                        Opacity(
+                          opacity: _dotOpacity.value,
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: List.generate(3, (i) {
+                              return Padding(
+                                padding: const EdgeInsets.symmetric(horizontal: 4),
+                                child: Transform.scale(
+                                  scale: _dotScale.value,
+                                  child: Container(
+                                    width: 7,
+                                    height: 7,
+                                    decoration: BoxDecoration(
+                                      color: _kCyan.withOpacity(0.7),
+                                      shape: BoxShape.circle,
+                                    ),
+                                  ),
+                                ),
+                              );
+                            }),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
+                ],
               ),
             ),
           );
@@ -275,14 +318,72 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
       ),
     );
   }
+
+  /// Gradient background with subtle animated radial glow + grid pattern.
+  Widget _buildBackground() {
+    return Container(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            _kSlate,
+            const Color(0xFF132A36),
+            _kSlate,
+          ],
+          stops: const [0.0, 0.5, 1.0],
+        ),
+      ),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          // Animated radial glow top-right
+          Positioned(
+            top: -80, right: -80,
+            child: Container(
+              width: 300, height: 300,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: RadialGradient(
+                  colors: [
+                    _kCyan.withOpacity(0.12 * _glowPulse.value),
+                    _kCyan.withOpacity(0.0),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          // Animated radial glow bottom-left
+          Positioned(
+            bottom: -100, left: -60,
+            child: Container(
+              width: 280, height: 280,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: RadialGradient(
+                  colors: [
+                    _kCyanLight.withOpacity(0.08 * _glowPulse.value),
+                    _kCyanLight.withOpacity(0.0),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          // Subtle grid pattern (map-like)
+          CustomPaint(
+            painter: _GridPainter(color: _kCyan.withOpacity(0.04)),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
-/// Draws the fingerprint-style "P" mark stroke-by-stroke, ported from the
-/// RN splash's inline SVG paths (200x200 viewBox, rendered at 150x150).
+/// Draws the fingerprint-style "P" mark stroke-by-stroke.
 class _FingerprintPainter extends CustomPainter {
-  final double p1, p2, p3;
+  final double progress;
   final Color color;
-  const _FingerprintPainter({required this.p1, required this.p2, required this.p3, required this.color});
+  const _FingerprintPainter({required this.progress, required this.color});
 
   static Path _path1() => Path()
     ..moveTo(90, 145)
@@ -323,6 +424,21 @@ class _FingerprintPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     canvas.save();
     canvas.scale(size.width / 200, size.height / 200);
+
+    // Glow under the strokes
+    final glowPaint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 14
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round
+      ..color = color.withOpacity(0.15)
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 6);
+
+    canvas.drawPath(_partial(_path1(), progress), glowPaint);
+    canvas.drawPath(_partial(_path2(), progress), glowPaint);
+    canvas.drawPath(_partial(_path3(), progress), glowPaint);
+
+    // Main strokes
     final paint = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = 9
@@ -330,19 +446,18 @@ class _FingerprintPainter extends CustomPainter {
       ..strokeJoin = StrokeJoin.round
       ..color = color;
 
-    canvas.drawPath(_partial(_path1(), p1), paint);
-    canvas.drawPath(_partial(_path2(), p2), paint);
-    canvas.drawPath(_partial(_path3(), p3), paint);
+    canvas.drawPath(_partial(_path1(), progress), paint);
+    canvas.drawPath(_partial(_path2(), progress), paint);
+    canvas.drawPath(_partial(_path3(), progress), paint);
     canvas.restore();
   }
 
   @override
   bool shouldRepaint(covariant _FingerprintPainter oldDelegate) =>
-      oldDelegate.p1 != p1 || oldDelegate.p2 != p2 || oldDelegate.p3 != p3 || oldDelegate.color != color;
+      oldDelegate.progress != progress || oldDelegate.color != color;
 }
 
-/// Map-pin teardrop shape with a "hole" matching the background, ported
-/// exactly from the RN splash's inline SVG path (24x24 viewBox).
+/// Map-pin teardrop shape with a "hole" matching the background.
 class _PinPainter extends CustomPainter {
   final Color fill;
   final Color hole;
@@ -368,4 +483,27 @@ class _PinPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _PinPainter oldDelegate) => oldDelegate.fill != fill || oldDelegate.hole != hole;
+}
+
+/// Subtle map-grid pattern for the background.
+class _GridPainter extends CustomPainter {
+  final Color color;
+  const _GridPainter({required this.color});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..strokeWidth = 1;
+    const spacing = 32.0;
+    for (double x = 0; x < size.width; x += spacing) {
+      canvas.drawLine(Offset(x, 0), Offset(x, size.height), paint);
+    }
+    for (double y = 0; y < size.height; y += spacing) {
+      canvas.drawLine(Offset(0, y), Offset(size.width, y), paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _GridPainter oldDelegate) => oldDelegate.color != color;
 }

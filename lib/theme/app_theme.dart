@@ -28,8 +28,8 @@ class AppTheme {
   static const Color challanBg = Color(0xFFFEECEB);
   static const Color historyFg = Color(0xFF18BFD1); // Changed to match app brand
   static const Color historyBg = Color(0xFFE6FCFD);
-  static const Color evFg = Color(0xFF0EA5E9);
-  static const Color evBg = Color(0xFFF0F9FF);
+  static const Color infoFg = Color(0xFF0EA5E9);
+  static const Color infoBg = Color(0xFFF0F9FF);
   static const Color valetFg = Color(0xFFF59E0B);
   static const Color valetBg = Color(0xFFFEF3C7);
   static const Color offersFg = Color(0xFFEC4899);
