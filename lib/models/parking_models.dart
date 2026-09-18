@@ -53,20 +53,26 @@ class ParkingSpot {
 class Booking {
   final String id;
   final ParkingSpot spot;
+  final String slotNumber;
   final DateTime bookedAt;
   final DateTime arriveBy; // bookedAt + 30 minutes
   BookingStatus status;
-  DateTime? arrivedAt;
-  DateTime? exitedAt;
+  DateTime? arrivedAt; // Start Time: set when user reaches the parking slot
+  DateTime? exitedAt;  // End Time: set when user takes vehicle out of slot
+  String? paymentMethod; // e.g. "UPI (GPay)"
+  String? transactionId; // e.g. "UPI/2026/0914/..."
 
   Booking({
     required this.id,
     required this.spot,
+    this.slotNumber = 'Slot A-12',
     required this.bookedAt,
     required this.arriveBy,
     this.status = BookingStatus.awaitingArrival,
     this.arrivedAt,
     this.exitedAt,
+    this.paymentMethod,
+    this.transactionId,
   });
 
   Duration get timeRemaining {
@@ -76,7 +82,8 @@ class Booking {
 
   bool get isAwaitingArrival => status == BookingStatus.awaitingArrival;
 
-  /// Actual time parked (from arrival to exit). Zero if not yet exited.
+  /// Actual time parked (from start time / arrival to end time / exit).
+  /// Zero if not yet arrived.
   Duration get parkedDuration {
     if (arrivedAt == null) return Duration.zero;
     final end = exitedAt ?? DateTime.now();
@@ -84,10 +91,37 @@ class Booking {
     return d.isNegative ? Duration.zero : d;
   }
 
-  /// Total cost based on actual parking time at the spot's hourly rate.
+  /// Total cost calculated based on actual parking time (start time to end time)
+  /// at the spot's hourly rate. Baseline minimum charge is ₹5.00 (as shown in reference image "Pay ₹ 5").
   double get totalCost {
-    final hours = parkedDuration.inMinutes / 60.0;
-    return (spot.priceNum * hours).clamp(0, double.infinity);
+    if (arrivedAt == null) return 0.0;
+    final minutes = parkedDuration.inMinutes;
+    final hours = minutes / 60.0;
+    final calculated = spot.priceNum * hours;
+    const minFee = 5.0; // Baseline minimum parking fee
+    if (calculated < minFee) return minFee;
+    return double.parse(calculated.toStringAsFixed(2));
+  }
+
+  String formatTime(DateTime? dt) {
+    if (dt == null) return '—';
+    final hour = dt.hour % 12 == 0 ? 12 : dt.hour % 12;
+    final minute = dt.minute.toString().padLeft(2, '0');
+    final ampm = dt.hour < 12 ? 'AM' : 'PM';
+    return '$hour:$minute $ampm';
+  }
+
+  String get startTimeFormatted => formatTime(arrivedAt);
+  String get endTimeFormatted => formatTime(exitedAt);
+
+  String get durationFormatted {
+    final d = parkedDuration;
+    final h = d.inHours;
+    final m = d.inMinutes % 60;
+    final s = d.inSeconds % 60;
+    if (h > 0) return '${h}h ${m}m';
+    if (m > 0) return '${m}m ${s}s';
+    return '${s}s';
   }
 }
 

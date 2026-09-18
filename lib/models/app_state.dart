@@ -138,9 +138,12 @@ class AppState extends ChangeNotifier {
   /// The user has [arrivalWindow] to reach the lot or it auto-cancels.
   Booking createBooking(ParkingSpot spot) {
     final now = DateTime.now();
+    final letters = ['A', 'B', 'C', 'D'];
+    final slotId = 'Slot ${letters[now.second % letters.length]}-${((now.millisecond % 25) + 1).toString().padLeft(2, '0')}';
     final booking = Booking(
       id: 'BK${now.millisecondsSinceEpoch % 100000}',
       spot: spot,
+      slotNumber: slotId,
       bookedAt: now,
       arriveBy: now.add(arrivalWindow),
     );
@@ -150,6 +153,12 @@ class AppState extends ChangeNotifier {
     _armAutoCancel(booking);
     _armArrivalWatch(booking);
     return booking;
+  }
+
+  @visibleForTesting
+  void addTestBooking(Booking booking) {
+    _bookings.insert(0, booking);
+    notifyListeners();
   }
 
   void _armAutoCancel(Booking booking) {
@@ -191,11 +200,12 @@ class AppState extends ChangeNotifier {
   }
 
   /// Marks a booking as arrived — called automatically by the geofence
-  /// watch, or manually (e.g. a "I've Arrived" action) as a fallback.
+  /// watch, or manually (e.g. "I've Reached Parking Slot") as a fallback.
+  /// Records the exact Start Time.
   void markArrived(Booking booking) {
     if (booking.status != BookingStatus.awaitingArrival) return;
     booking.status = BookingStatus.active;
-    booking.arrivedAt = DateTime.now();
+    booking.arrivedAt = DateTime.now(); // START TIME
     _arrivalWatchers.remove(booking.id)?.cancel();
     notifyListeners();
   }
@@ -207,10 +217,23 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Ends the active parking session when the user takes their vehicle
+  /// out of the parking slot. Records the exact End Time.
   void completeBooking(Booking booking) {
     if (booking.status != BookingStatus.active) return;
     booking.status = BookingStatus.completed;
-    booking.exitedAt = DateTime.now();
+    booking.exitedAt = DateTime.now(); // END TIME
+    notifyListeners();
+  }
+
+  /// Finalizes the booking with UPI payment details
+  void payBooking(Booking booking, {required String paymentMethod, required String transactionId}) {
+    booking.status = BookingStatus.completed;
+    if (booking.exitedAt == null) {
+      booking.exitedAt = DateTime.now();
+    }
+    booking.paymentMethod = paymentMethod;
+    booking.transactionId = transactionId;
     notifyListeners();
   }
 

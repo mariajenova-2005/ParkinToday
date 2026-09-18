@@ -230,12 +230,16 @@ class _NavigationScreenState extends State<NavigationScreen> {
                                 width: 46, height: 46,
                                 child: Container(
                                   decoration: BoxDecoration(
-                                    color: AppTheme.accentDark,
+                                    color: live.status == BookingStatus.active ? AppTheme.green : AppTheme.accentDark,
                                     shape: BoxShape.circle,
                                     border: Border.all(color: Colors.white, width: 3),
-                                    boxShadow: [BoxShadow(color: AppTheme.accent.withOpacity(0.55), blurRadius: 14)],
+                                    boxShadow: [BoxShadow(color: (live.status == BookingStatus.active ? AppTheme.green : AppTheme.accent).withOpacity(0.55), blurRadius: 14)],
                                   ),
-                                  child: const Icon(Icons.flag_rounded, color: Colors.white, size: 20),
+                                  child: Icon(
+                                    live.status == BookingStatus.active ? Icons.directions_car_filled_rounded : Icons.flag_rounded,
+                                    color: Colors.white,
+                                    size: 20,
+                                  ),
                                 ),
                               ),
                               if (_userLatLng != null)
@@ -257,7 +261,8 @@ class _NavigationScreenState extends State<NavigationScreen> {
                       ),
 
                       // ── Buffer timer badge — top-right corner of the map ──
-                      Positioned(top: 12, right: 12, child: _MapCornerTimer(booking: live)),
+                      if (live.isAwaitingArrival)
+                        Positioned(top: 12, right: 12, child: _MapCornerTimer(booking: live)),
 
                       // ── Recenter button ──
                       Positioned(
@@ -290,12 +295,12 @@ class _NavigationScreenState extends State<NavigationScreen> {
               ),
             ),
 
-            // ── Bottom panel — buffer timer + actions, ~1/4 of the page ──
+            // ── Bottom panel — Arrival window or Active Parking Session ──
             Expanded(
-              flex: 1,
+              flex: 2,
               child: Container(
                 width: double.infinity,
-                margin: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+                margin: const EdgeInsets.fromLTRB(16, 12, 16, 16),
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
                   color: AppTheme.card,
@@ -303,9 +308,10 @@ class _NavigationScreenState extends State<NavigationScreen> {
                   border: Border.all(color: AppTheme.border, width: 1.5),
                 ),
                 child: SingleChildScrollView(
+                  physics: const BouncingScrollPhysics(),
                   child: live.isAwaitingArrival
                       ? Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
+                          mainAxisSize: MainAxisSize.min,
                           children: [
                             ArrivalCountdown(
                               booking: live,
@@ -320,7 +326,34 @@ class _NavigationScreenState extends State<NavigationScreen> {
                                 );
                               },
                             ),
-                            const SizedBox(height: 10),
+                            const SizedBox(height: 12),
+                            // Action to simulate or register reaching the slot immediately
+                            SizedBox(
+                              width: double.infinity,
+                              height: 48,
+                              child: ElevatedButton.icon(
+                                onPressed: () {
+                                  context.read<AppState>().markArrived(live);
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text('Reached ${live.spot.name}! Start time has begun.', style: GoogleFonts.inter(fontWeight: FontWeight.w700)),
+                                      backgroundColor: AppTheme.green,
+                                      behavior: SnackBarBehavior.floating,
+                                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                                    ),
+                                  );
+                                },
+                                icon: const Icon(Icons.where_to_vote_rounded, size: 20),
+                                label: Text('I\'ve Reached Parking Slot', style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w800)),
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: AppTheme.green,
+                                  foregroundColor: Colors.white,
+                                  elevation: 0,
+                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 8),
                             TextButton(
                               onPressed: () {
                                 context.read<AppState>().cancelBooking(live);
@@ -331,60 +364,186 @@ class _NavigationScreenState extends State<NavigationScreen> {
                             ),
                           ],
                         )
-                      : Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Row(
-                              children: [
-                                Container(
-                                  width: 44, height: 44,
-                                  decoration: BoxDecoration(color: AppTheme.green.withOpacity(0.12), shape: BoxShape.circle),
-                                  child: const Icon(Icons.check_rounded, color: AppTheme.green, size: 24),
-                                ),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: Text(
-                                    live.status == BookingStatus.active ? "You've arrived — enjoy your stay!" : 'This booking has ended.',
-                                    style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w700, color: AppTheme.text1),
-                                  ),
-                                ),
-                              ],
-                            ),
-                            if (live.status == BookingStatus.active) ...[
-                              const SizedBox(height: 14),
-                              SizedBox(
-                                width: double.infinity,
-                                height: 48,
-                                child: ElevatedButton(
-                                  onPressed: () {
-                                    context.read<AppState>().completeBooking(live);
-                                    Navigator.push(context, MaterialPageRoute(builder: (_) => PaymentScreen(booking: live)));
-                                  },
-                                  style: ElevatedButton.styleFrom(
-                                    backgroundColor: AppTheme.accentDark,
-                                    foregroundColor: Colors.white,
-                                    elevation: 0,
-                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                                  ),
-                                  child: Row(
-                                    mainAxisAlignment: MainAxisAlignment.center,
-                                    children: [
-                                      const Icon(Icons.exit_to_app_rounded, size: 18),
-                                      const SizedBox(width: 8),
-                                      Text('Exit Parking & Pay', style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w800)),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ],
-                        ),
+                      : _ActiveParkingLivePanel(booking: live),
                 ),
               ),
             ),
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Live elapsed panel shown while the car is parked in the slot.
+/// Displays Start Time, live elapsed timer, current amount, and 'Take Vehicle Out & Pay'.
+class _ActiveParkingLivePanel extends StatefulWidget {
+  final Booking booking;
+  const _ActiveParkingLivePanel({required this.booking});
+
+  @override
+  State<_ActiveParkingLivePanel> createState() => _ActiveParkingLivePanelState();
+}
+
+class _ActiveParkingLivePanelState extends State<_ActiveParkingLivePanel> {
+  Timer? _ticker;
+
+  @override
+  void initState() {
+    super.initState();
+    _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _ticker?.cancel();
+    super.dispose();
+  }
+
+  String _fmt(Duration d) {
+    final h = d.inHours.toString().padLeft(2, '0');
+    final m = (d.inMinutes % 60).toString().padLeft(2, '0');
+    final s = (d.inSeconds % 60).toString().padLeft(2, '0');
+    return '$h:$m:$s';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final booking = widget.booking;
+    final d = booking.parkedDuration;
+    final cost = booking.totalCost;
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        // Status pill
+        Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+              decoration: BoxDecoration(
+                color: AppTheme.green.withOpacity(0.12),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: AppTheme.green.withOpacity(0.3)),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 8, height: 8,
+                    decoration: const BoxDecoration(color: AppTheme.green, shape: BoxShape.circle),
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    'Car Parked in ${booking.slotNumber}',
+                    style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w800, color: AppTheme.green),
+                  ),
+                ],
+              ),
+            ),
+            const Spacer(),
+            Text(
+              booking.spot.pricePerHour,
+              style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w700, color: AppTheme.text2),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+
+        // Session Stats Row: Start Time, Elapsed Time, Current Fee
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          decoration: BoxDecoration(
+            color: AppTheme.bg,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: AppTheme.border),
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Start Time', style: GoogleFonts.inter(fontSize: 10, fontWeight: FontWeight.w700, color: AppTheme.text3)),
+                    const SizedBox(height: 2),
+                    Text(
+                      booking.startTimeFormatted,
+                      style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w800, color: AppTheme.text1),
+                    ),
+                  ],
+                ),
+              ),
+              Container(width: 1, height: 30, color: AppTheme.border),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.only(left: 8),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Parked Time', style: GoogleFonts.inter(fontSize: 10, fontWeight: FontWeight.w700, color: AppTheme.text3)),
+                      const SizedBox(height: 2),
+                      Text(
+                        _fmt(d),
+                        style: GoogleFonts.spaceMono(fontSize: 13, fontWeight: FontWeight.w800, color: AppTheme.accentDark),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              Container(width: 1, height: 30, color: AppTheme.border),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.only(left: 8),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Fee (Live)', style: GoogleFonts.inter(fontSize: 10, fontWeight: FontWeight.w700, color: AppTheme.text3)),
+                      const SizedBox(height: 2),
+                      Text(
+                        '₹${cost.toStringAsFixed(2)}',
+                        style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w900, color: AppTheme.text1),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 14),
+
+        // Action: Take Vehicle Out & Pay
+        SizedBox(
+          width: double.infinity,
+          height: 48,
+          child: ElevatedButton(
+            onPressed: () {
+              context.read<AppState>().completeBooking(booking);
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => PaymentScreen(booking: booking)),
+              );
+            },
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFF0066FF), // Electric blue matching Image 1
+              foregroundColor: Colors.white,
+              elevation: 0,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const Icon(Icons.directions_car_filled_rounded, size: 20),
+                const SizedBox(width: 8),
+                Text('Take Vehicle Out & Pay', style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w800)),
+              ],
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
